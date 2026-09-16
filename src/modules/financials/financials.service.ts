@@ -62,7 +62,7 @@ export interface FinancialsRow {
     sourceLawyerName: string | null;
     totalFees: number;
     paidTotal: number;
-    /** Collected within the selected period — 0 when no period is selected. */
+    /** Collected within the selected payment period — 0 when none is selected. */
     paidInPeriod: number;
     remaining: number;
 }
@@ -70,19 +70,31 @@ export interface FinancialsRow {
 export class FinancialsService {
     /**
      * Rows are one-per-contract: the contract is what carries money, so cases
-     * without one simply do not appear here.
+     * without one simply do not appear here. The contract-date and
+     * payment-date filters are independent axes — e.g. "signed in July,
+     * collected in September" is a valid combination, so each is applied on
+     * its own rather than sharing one year/month.
      */
     private async loadContracts(query: FinancialsQuery): Promise<ContractRow[]> {
-        const period = periodRange(query.year, query.month);
+        const contractPeriod = periodRange(query.contractYear, query.contractMonth);
+        const paymentPeriod = periodRange(query.paymentYear, query.paymentMonth);
         const and: Prisma.LawyerFeesContractWhereInput[] = [
             { isDeleted: false },
             scopeFilter(query),
         ];
         // A contract's date is optional — fees can be agreed (and money owed)
-        // before anyone fills the contract date in. Filtering a period on
-        // `contractDate` alone would silently drop those undated contracts,
-        // hiding real balances the moment a year is picked. Keep them in.
-        if (period) and.push({ OR: [{ contractDate: period }, { contractDate: null }] });
+        // before anyone fills the contract date in. Filtering on `contractDate`
+        // alone would silently drop those undated contracts, hiding real
+        // balances the moment this filter is used. Keep them in.
+        if (contractPeriod) {
+            and.push({ OR: [{ contractDate: contractPeriod }, { contractDate: null }] });
+        }
+        // The payment filter is by when money actually moved: a contract
+        // shows up for a given month only if it has a (non-deleted) payment
+        // recorded inside that month/year.
+        if (paymentPeriod) {
+            and.push({ payments: { some: { isDeleted: false, paidAt: paymentPeriod } } });
+        }
         if (query.search) {
             const contains = { contains: query.search, mode: "insensitive" as const };
             and.push({
@@ -102,13 +114,13 @@ export class FinancialsService {
     }
 
     private toRow(c: ContractRow, query: FinancialsQuery): FinancialsRow {
-        const period = periodRange(query.year, query.month);
+        const paymentPeriod = periodRange(query.paymentYear, query.paymentMonth);
         const totalFees = toAmount(c.totalFees);
         const paidTotal = sumAmounts(c.payments.map((p) => p.amount));
-        const paidInPeriod = period
+        const paidInPeriod = paymentPeriod
             ? sumAmounts(
                   c.payments
-                      .filter((p) => p.paidAt >= period.gte && p.paidAt < period.lt)
+                      .filter((p) => p.paidAt >= paymentPeriod.gte && p.paidAt < paymentPeriod.lt)
                       .map((p) => p.amount),
               )
             : paidTotal;
@@ -131,13 +143,16 @@ export class FinancialsService {
     }
 
     /**
-     * Headline totals for the selected scope + period.
+     * Headline totals for the selected scope + filters.
      *
-     * `contractsTotal` counts contracts *signed* in the period; `paidInPeriod`
-     * counts money *collected* in it. The two deliberately describe different
-     * sets, so they are labelled separately in the UI rather than presented as
-     * parts of one sum. `remainingTotal` is lifetime debt on those contracts —
-     * "still owed" is not a monthly quantity.
+     * `contractsTotal` counts contracts matching the *contract-date* filter
+     * (signed then); `paidInPeriod` counts money matching the *payment-date*
+     * filter (collected then). With both filters set, the row set is the
+     * intersection — contracts signed in one period that also collected
+     * money in the other. The two totals deliberately describe different
+     * things, so they're labelled separately in the UI rather than presented
+     * as parts of one sum. `remainingTotal` is lifetime debt on the matched
+     * contracts — "still owed" is not a monthly quantity.
      */
     async summary(query: FinancialsQuery) {
         const contracts = await this.loadContracts(query);
@@ -166,8 +181,10 @@ export class FinancialsService {
 
         return {
             scope: query.scope,
-            year: query.year ?? null,
-            month: query.month ?? null,
+            contractYear: query.contractYear ?? null,
+            contractMonth: query.contractMonth ?? null,
+            paymentYear: query.paymentYear ?? null,
+            paymentMonth: query.paymentMonth ?? null,
             contractsCount: rows.length,
             contractsTotal: round2(rows.reduce((a, r) => a + r.totalFees, 0)),
             paidTotal: round2(rows.reduce((a, r) => a + r.paidTotal, 0)),
@@ -194,12 +211,15 @@ export class FinancialsService {
     }
 
     /**
-     * Years that actually have contracts, newest first — drives the year picker.
-     * A self-scoped viewer only gets the years their own contracts fall in;
-     * offering them a year with nothing behind it would just show an empty page.
+     * Years that actually have contracts/collections, newest first — drives
+     * the two year pickers, one per filter axis. A self-scoped viewer only
+     * gets the years their own contracts fall in; offering them a year with
+     * nothing behind it would just show an empty page.
      */
-    async availableYears(query: FinancialsQuery): Promise<number[]> {
-        const rows = await prisma.lawyerFeesContract.findMany({
+    async availableYears(
+        query: FinancialsQuery,
+    ): Promise<{ contractYears: number[]; paymentYears: number[] }> {
+        const contractRows = await prisma.lawyerFeesContract.findMany({
             where: {
                 isDeleted: false,
                 contractDate: { not: null },
@@ -207,10 +227,29 @@ export class FinancialsService {
             },
             select: { contractDate: true },
         });
-        const years = new Set<number>();
-        for (const r of rows) {
-            if (r.contractDate) years.add(r.contractDate.getUTCFullYear());
+        const contractYears = new Set<number>();
+        for (const r of contractRows) {
+            if (r.contractDate) contractYears.add(r.contractDate.getUTCFullYear());
         }
-        return [...years].sort((a, b) => b - a);
+
+        const paymentRows = await prisma.contractPayment.findMany({
+            where: {
+                isDeleted: false,
+                contract: {
+                    isDeleted: false,
+                    ...(query.restrictedToSelf ? scopeFilter(query) : {}),
+                },
+            },
+            select: { paidAt: true },
+        });
+        const paymentYears = new Set<number>();
+        for (const r of paymentRows) {
+            paymentYears.add(r.paidAt.getUTCFullYear());
+        }
+
+        return {
+            contractYears: [...contractYears].sort((a, b) => b - a),
+            paymentYears: [...paymentYears].sort((a, b) => b - a),
+        };
     }
 }

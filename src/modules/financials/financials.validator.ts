@@ -12,8 +12,13 @@ import type { AuthRequest } from "../../core/middlewares/authMiddleware.js";
 export const FinancialsQuerySchema = z.object({
     scope: z.enum(["COMPANY", "LAWYER"]).default("COMPANY"),
     sourceLawyerId: z.string().uuid().optional(),
-    year: z.coerce.number().int().min(1900).max(3000).optional(),
-    month: z.coerce.number().int().min(1).max(12).optional(),
+    // Independent filters: a contract can be signed in one month and collect
+    // money in a completely different one, so each period is picked on its
+    // own axis rather than sharing a single year/month.
+    contractYear: z.coerce.number().int().min(1900).max(3000).optional(),
+    contractMonth: z.coerce.number().int().min(1).max(12).optional(),
+    paymentYear: z.coerce.number().int().min(1900).max(3000).optional(),
+    paymentMonth: z.coerce.number().int().min(1).max(12).optional(),
     search: z.string().optional(),
 });
 
