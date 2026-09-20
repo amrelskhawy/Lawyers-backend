@@ -67,6 +67,8 @@ model User {
   createdArticles Article[] @relation("ArticleCreator")
   updatedArticles Article[] @relation("ArticleUpdater")
 
+  reviewedFeedbacks Feedback[] @relation("FeedbackReviewer")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -855,4 +857,36 @@ model Article {
   @@index([status, language])
   @@index([createdById])
   @@index([updatedById])
+}
+
+enum FeedbackStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A testimonial submitted from the public site, with no login required. Held
+/// as PENDING until an admin/moderator approves it — only APPROVED rows are
+/// ever served on the public feedback endpoint, so an unmoderated submission
+/// never reaches the homepage.
+model Feedback {
+  id      String @id @default(uuid())
+  name    String
+  email   String
+  phone   String
+  message String
+  /// Optional 1-5 star rating; null when the submitter didn't leave one.
+  rating  Int?
+
+  status FeedbackStatus @default(PENDING)
+
+  reviewedById String?
+  reviewedBy   User?     @relation("FeedbackReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([reviewedById])
 }

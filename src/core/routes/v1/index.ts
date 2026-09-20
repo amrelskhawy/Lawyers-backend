@@ -27,6 +27,9 @@ import tasksRoutes from "../../../modules/tasks/tasks.routes.js";
 import articlesRoutes, {
     publicArticlesRouter,
 } from "../../../modules/articles/articles.routes.js";
+import feedbackRoutes, {
+    publicFeedbackRouter,
+} from "../../../modules/feedback/feedback.routes.js";
 
 const router = Router();
 
@@ -56,5 +59,7 @@ router.use("/consulting", consultingRoutes);
 router.use("/tasks", tasksRoutes);
 router.use("/articles", articlesRoutes);
 router.use("/public/articles", publicArticlesRouter);
+router.use("/feedback", feedbackRoutes);
+router.use("/public/feedback", publicFeedbackRouter);
 
 export default router;
