@@ -56,6 +56,16 @@ export const uploadArticleImage = asyncHandler(async (req: Request, res: Respons
     res.status(201).json(new AppResponse(true, "ARTICLE_IMAGE_UPLOADED_SUCCESS", result));
 });
 
+export const uploadArticleVideo = asyncHandler(async (req: Request, res: Response) => {
+    const file = (req as Request & { file?: Express.Multer.File }).file;
+    if (!file) {
+        res.status(400).json(new AppResponse(false, "VIDEO_FILE_REQUIRED", null, 400));
+        return;
+    }
+    const result = await articlesService.uploadVideo(file);
+    res.status(201).json(new AppResponse(true, "ARTICLE_VIDEO_UPLOADED_SUCCESS", result));
+});
+
 // ── Public (no auth) ───────────────────────────────────────────────────────
 
 export const listPublicArticles = asyncHandler(async (req: Request, res: Response) => {

@@ -4,6 +4,7 @@ import { AppResponse } from "../../core/utils/AppResponse.js";
 import { buildMeta, parseListQuery } from "../../core/utils/pagination.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureArticleImagesFolder } from "../../core/services/google/article-images-folder.js";
+import { ensureArticleVideosFolder } from "../../core/services/google/article-videos-folder.js";
 import { htmlToText, sanitizeArticleHtml } from "../../core/utils/html-sanitize.js";
 import type { CreateArticlePayload, UpdateArticlePayload } from "./articles.validator.js";
 import {
@@ -232,6 +233,31 @@ export class ArticlesService {
         // The thumbnail endpoint serves the bytes inline; the uc?export link
         // prompts a download and is blocked for hotlinking in <img>.
         const url = `https://drive.google.com/thumbnail?id=${uploaded.id}&sz=w1200`;
+        return { url, fileId: uploaded.id };
+    }
+
+    /**
+     * Upload a video embedded in an article body to its own shared Drive
+     * folder. Unlike images, there is no thumbnail endpoint to hotlink — the
+     * direct-download link Drive hands back for a public file plays inline in
+     * a `<video>` element just as well.
+     */
+    async uploadVideo(file: Express.Multer.File) {
+        if (!file.mimetype.startsWith("video/")) {
+            throw new AppResponse(false, "VIDEO_INVALID_TYPE", null, 400);
+        }
+
+        const folderId = await ensureArticleVideosFolder();
+        const safeName = file.originalname.replace(/[^\w.\-]+/g, "_").slice(-80);
+        const uploaded = await driveService.uploadBuffer(
+            `article-${Date.now()}-${safeName}`,
+            file.buffer,
+            folderId,
+            file.mimetype,
+        );
+        if (!uploaded.id) throw new AppResponse(false, "DRIVE_UPLOAD_FAILED", null, 500);
+
+        const url = await driveService.makePublic(uploaded.id);
         return { url, fileId: uploaded.id };
     }
 

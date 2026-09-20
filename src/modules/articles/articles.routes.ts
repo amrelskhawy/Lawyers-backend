@@ -9,6 +9,7 @@ import {
     deleteArticle,
     deleteMultipleArticles,
     uploadArticleImage,
+    uploadArticleVideo,
     listPublicArticles,
     getPublicArticle,
     getArticlesSitemap,
@@ -23,6 +24,13 @@ import { CreateArticleSchema, UpdateArticleSchema } from "./articles.validator.j
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
+});
+
+// Videos need a much larger cap than images, but still bounded — an
+// in-memory buffer means the whole file sits in process memory at once.
+const uploadVideo = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 50 * 1024 * 1024 }, // 50 MB
 });
 
 /**
@@ -48,6 +56,12 @@ router.post(
     ...canManage,
     upload.single("file"),
     uploadArticleImage,
+);
+router.post(
+    "/upload-video",
+    ...canManage,
+    uploadVideo.single("file"),
+    uploadArticleVideo,
 );
 router.get("/", ...canManage, listArticles);
 router.get("/:id", ...canManage, getArticle);

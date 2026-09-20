@@ -205,6 +205,24 @@
  *       201:
  *         description: Public image URL and Drive file id
  *
+ * /articles/upload-video:
+ *   post:
+ *     summary: Upload an in-body video (max 50 MB)
+ *     tags: [Articles]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               file:
+ *                 type: string
+ *                 format: binary
+ *     responses:
+ *       201:
+ *         description: Public video URL and Drive file id
+ *
  * /public/articles:
  *   get:
  *     summary: List published articles (public blog)
