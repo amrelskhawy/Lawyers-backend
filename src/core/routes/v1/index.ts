@@ -30,6 +30,7 @@ import articlesRoutes, {
 import feedbackRoutes, {
     publicFeedbackRouter,
 } from "../../../modules/feedback/feedback.routes.js";
+import broadcastsRoutes from "../../../modules/broadcasts/broadcasts.routes.js";
 
 const router = Router();
 
@@ -61,5 +62,6 @@ router.use("/articles", articlesRoutes);
 router.use("/public/articles", publicArticlesRouter);
 router.use("/feedback", feedbackRoutes);
 router.use("/public/feedback", publicFeedbackRouter);
+router.use("/broadcasts", broadcastsRoutes);
 
 export default router;

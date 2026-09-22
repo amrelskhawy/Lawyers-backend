@@ -723,6 +723,48 @@ model ActivityLog {
   @@index([createdAt])
 }
 
+/// One named send operation. Message text and media are deliberately not persisted.
+model Broadcast {
+  id         String              @id @default(uuid())
+  label      String
+  audience   BroadcastAudience
+  createdAt  DateTime            @default(now())
+  deliveries BroadcastDelivery[]
+
+  @@index([createdAt])
+}
+
+enum BroadcastAudience {
+  USER
+  CUSTOMER
+}
+
+enum BroadcastDeliveryStatus {
+  PENDING
+  SUBMITTED
+  FAILED
+}
+
+/// Recipient details are snapshots so history survives user/customer deletion.
+model BroadcastDelivery {
+  id             String                  @id @default(uuid())
+  broadcastId    String
+  broadcast      Broadcast               @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  recipientId    String
+  recipientName  String
+  phone          String
+  status         BroadcastDeliveryStatus @default(PENDING)
+  messageId      String?
+  providerStatus String?
+  failureReason String?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@unique([broadcastId, phone])
+  @@index([broadcastId, status])
+  @@index([messageId])
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
