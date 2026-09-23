@@ -13,6 +13,21 @@ type Recipient = { id: string; name: string; phone: string | null };
 
 const roleValues = new Set(Object.values(Role));
 
+/** WhatsApp's own per-type caps (Meta docs) — enforced here since multer only knows one flat limit. */
+const MEDIA_SIZE_LIMITS = [
+    { test: (mime: string) => mime.startsWith("image/"), max: 5 * 1024 * 1024, label: "الصورة" },
+    { test: (mime: string) => mime.startsWith("video/"), max: 16 * 1024 * 1024, label: "الفيديو" },
+    { test: (mime: string) => mime === "application/pdf", max: 100 * 1024 * 1024, label: "الملف" },
+];
+
+function assertSupportedMedia(file: MediaFile) {
+    const rule = MEDIA_SIZE_LIMITS.find(({ test }) => test(file.mimetype));
+    if (!rule) throw new AppResponse(false, "BROADCAST_MEDIA_UNSUPPORTED", null, 400);
+    if (file.buffer.byteLength > rule.max) {
+        throw new AppResponse(false, "BROADCAST_MEDIA_TOO_LARGE", null, 400);
+    }
+}
+
 function safeFailureReason(error: unknown): string {
     const message = error instanceof Error ? error.message : String(error);
     const httpCode = message.match(/^WAAPI .* failed \((\d{3})\)/);
@@ -151,9 +166,7 @@ export class BroadcastsService {
         let broadcastId: string | undefined;
         try {
             if (input.file) {
-                if (!input.file.mimetype.startsWith("image/")) {
-                    throw new AppResponse(false, "BROADCAST_IMAGE_REQUIRED", null, 400);
-                }
+                assertSupportedMedia(input.file);
                 const folderId = await ensureProfileImagesFolder();
                 const fileName = `broadcast-${Date.now()}-${fixFileNameEncoding(input.file.originalname).replace(/[^\w.\-]+/g, "_").slice(-80)}`;
                 const uploaded = await driveService.uploadBuffer(fileName, input.file.buffer, folderId, input.file.mimetype);

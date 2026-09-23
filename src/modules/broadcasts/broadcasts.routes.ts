@@ -10,7 +10,9 @@ import {
 } from "./broadcasts.controller.js";
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+// Multer only enforces one flat cap; per-type limits (image 5MB, video 16MB, PDF 100MB)
+// are enforced in BroadcastsService.assertSupportedMedia once the mimetype is known.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
 router.use(protect, adminMiddleware);
 router.get("/deliveries", listBroadcastDeliveries);

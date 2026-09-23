@@ -9,6 +9,12 @@ const prismaMock = {
 const sendWhatsAppMessage = vi.fn();
 const sendWhatsAppFile = vi.fn();
 const checkMessagesStatus = vi.fn();
+const driveService = {
+    uploadBuffer: vi.fn(),
+    makePublic: vi.fn(),
+    deleteFile: vi.fn(),
+};
+const ensureProfileImagesFolder = vi.fn();
 
 vi.mock("../../core/db/prisma.js", () => ({ default: prismaMock }));
 vi.mock("../../core/services/waapi/waapi.service.js", () => ({
@@ -16,8 +22,8 @@ vi.mock("../../core/services/waapi/waapi.service.js", () => ({
     sendWhatsAppFile,
     checkMessagesStatus,
 }));
-vi.mock("../../core/services/google/drive.js", () => ({ driveService: {} }));
-vi.mock("../../core/services/google/profile-images-folder.js", () => ({ ensureProfileImagesFolder: vi.fn() }));
+vi.mock("../../core/services/google/drive.js", () => ({ driveService }));
+vi.mock("../../core/services/google/profile-images-folder.js", () => ({ ensureProfileImagesFolder }));
 
 const { BroadcastsService } = await import("./broadcasts.service.js");
 const service = new BroadcastsService();
@@ -26,6 +32,10 @@ beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.broadcast.create.mockResolvedValue({ id: "broadcast-1" });
     prismaMock.broadcastDelivery.update.mockResolvedValue({});
+    ensureProfileImagesFolder.mockResolvedValue("folder-1");
+    driveService.uploadBuffer.mockResolvedValue({ id: "drive-file-1" });
+    driveService.makePublic.mockResolvedValue("https://drive.google.com/uc?export=download&id=drive-file-1");
+    driveService.deleteFile.mockResolvedValue(undefined);
 });
 
 describe("broadcast delivery tracking", () => {
@@ -56,6 +66,48 @@ describe("broadcast delivery tracking", () => {
             where: { broadcastId_phone: { broadcastId: "broadcast-1", phone: "966500000002" } },
             data: { status: "FAILED", failureReason: "WAAPI HTTP 400" },
         });
+    });
+});
+
+describe("broadcast media uploads", () => {
+    beforeEach(() => {
+        prismaMock.user.findMany.mockResolvedValue([{ id: "u1", name: "Ali", phone: "966500000001" }]);
+        sendWhatsAppFile.mockResolvedValue({ message_status: "Success", data: { message_id: 1, status: "sent" } });
+    });
+
+    it("accepts a video within WhatsApp's 16MB video limit", async () => {
+        const file = { originalname: "clip.mp4", mimetype: "video/mp4", buffer: Buffer.alloc(10 * 1024 * 1024) };
+
+        await expect(service.sendToUsers({ label: "فيديو", roles: ["LAWYER"], file })).resolves.toMatchObject({ sent: 1 });
+        expect(sendWhatsAppFile).toHaveBeenCalledWith(
+            "966500000001",
+            expect.stringMatching(/^https:\/\/drive\.google\.com\/uc\?export=download&id=drive-file-1&filename=.*clip\.mp4$/),
+            undefined,
+        );
+    });
+
+    it("accepts a PDF within the 100MB document limit", async () => {
+        const file = { originalname: "brief.pdf", mimetype: "application/pdf", buffer: Buffer.alloc(1024) };
+
+        await expect(service.sendToUsers({ label: "مستند", roles: ["LAWYER"], file })).resolves.toMatchObject({ sent: 1 });
+    });
+
+    it("rejects a video over WhatsApp's 16MB video limit before uploading anywhere", async () => {
+        const file = { originalname: "movie.mp4", mimetype: "video/mp4", buffer: Buffer.alloc(17 * 1024 * 1024) };
+
+        await expect(service.sendToUsers({ label: "فيديو كبير", roles: ["LAWYER"], file })).rejects.toMatchObject({
+            message: "BROADCAST_MEDIA_TOO_LARGE",
+        });
+        expect(driveService.uploadBuffer).not.toHaveBeenCalled();
+    });
+
+    it("rejects an unsupported media type", async () => {
+        const file = { originalname: "archive.zip", mimetype: "application/zip", buffer: Buffer.alloc(10) };
+
+        await expect(service.sendToUsers({ label: "ملف مضغوط", roles: ["LAWYER"], file })).rejects.toMatchObject({
+            message: "BROADCAST_MEDIA_UNSUPPORTED",
+        });
+        expect(driveService.uploadBuffer).not.toHaveBeenCalled();
     });
 });
 
