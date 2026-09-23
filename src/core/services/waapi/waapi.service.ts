@@ -14,6 +14,9 @@ function withTimeout(): { signal: AbortSignal; cancel: () => void } {
     return { signal: controller.signal, cancel: () => clearTimeout(timer) };
 }
 
+/** الحالات المتوقعة (docs): queued, sent, delivered, read, failed. */
+export type WaapiDeliveryStatus = "queued" | "sent" | "delivered" | "read" | "failed";
+
 interface WaapiSendResult {
     message_status: string;
     data?: {
@@ -22,8 +25,8 @@ interface WaapiSendResult {
         status_code: number;
         /** WAAPI returns this as a JSON number, not a string — callers must String() it before storing. */
         message_id: string | number;
-        /** The actual message status ("sent", etc.) — same vocabulary as checkMessagesStatus. */
-        status?: string;
+        /** The actual message status at send time — same vocabulary as checkMessagesStatus. */
+        status?: WaapiDeliveryStatus;
     };
 }
 
@@ -66,7 +69,7 @@ function getAuthKey() {
 
 export interface WaapiMessageStatus {
     message_id: string;
-    status: "queued" | "sent" | "delivered" | "read" | "failed" | string;
+    status: WaapiDeliveryStatus;
 }
 
 /**
@@ -99,7 +102,10 @@ export async function checkMessagesStatus(messageIds: string[]): Promise<WaapiMe
     }
     const body = await res.json();
     const list = Array.isArray(body) ? body : (body.data ?? []);
-    return list.map((entry: any) => ({ message_id: String(entry.message_id), status: entry.status }));
+    const known = new Set<WaapiDeliveryStatus>(["queued", "sent", "delivered", "read", "failed"]);
+    return list
+        .filter((entry: any) => known.has(entry.status))
+        .map((entry: any) => ({ message_id: String(entry.message_id), status: entry.status as WaapiDeliveryStatus }));
 }
 
 /**

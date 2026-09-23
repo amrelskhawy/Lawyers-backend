@@ -98,4 +98,19 @@ describe("checkMessagesStatus", () => {
 
         await expect(checkMessagesStatus(["89"])).rejects.toThrow(/WAAPI/);
     });
+
+    it("drops entries whose status isn't one of the five documented values", async () => {
+        fetchMock.mockResolvedValue(
+            waapiResponse({
+                data: [
+                    { message_id: 89, status: "delivered" },
+                    { message_id: 91, status: "some_future_value" },
+                ],
+            }),
+        );
+
+        await expect(checkMessagesStatus(["89", "91"])).resolves.toEqual([
+            { message_id: "89", status: "delivered" },
+        ]);
+    });
 });
