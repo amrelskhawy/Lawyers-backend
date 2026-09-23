@@ -53,6 +53,23 @@ describe("sendWhatsAppMessage", () => {
 
         await expect(sendWhatsAppMessage("966500000000", "hi")).rejects.toThrow(/WAAPI/);
     });
+
+    it("aborts and throws instead of hanging forever when WAAPI never responds", async () => {
+        vi.useFakeTimers();
+        fetchMock.mockImplementation(
+            (_url: string, options: { signal: AbortSignal }) =>
+                new Promise((_resolve, reject) => {
+                    options.signal.addEventListener("abort", () => reject(options.signal.reason));
+                }),
+        );
+
+        const promise = sendWhatsAppMessage("966500000000", "hi");
+        const assertion = expect(promise).rejects.toThrow(/timed out/);
+        await vi.advanceTimersByTimeAsync(30_000);
+        await assertion;
+
+        vi.useRealTimers();
+    });
 });
 
 describe("checkMessagesStatus", () => {

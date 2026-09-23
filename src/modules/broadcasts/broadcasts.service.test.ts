@@ -35,7 +35,7 @@ describe("broadcast delivery tracking", () => {
             { id: "u2", name: "Nora", phone: "966500000002" },
         ]);
         sendWhatsAppMessage
-            .mockResolvedValueOnce({ message_status: "Success", data: { message_id: "wa-1" } })
+            .mockResolvedValueOnce({ message_status: "Success", data: { message_id: 42762, status: "sent" } })
             .mockRejectedValueOnce(new Error('WAAPI send message failed (400): {"message":"secret text"}'));
 
         const result = await service.sendToUsers({ label: "التهنئة", message: "secret text", roles: ["LAWYER"] });
@@ -50,7 +50,7 @@ describe("broadcast delivery tracking", () => {
         expect(JSON.stringify(created)).not.toContain("secret text");
         expect(prismaMock.broadcastDelivery.update).toHaveBeenNthCalledWith(1, {
             where: { broadcastId_phone: { broadcastId: "broadcast-1", phone: "966500000001" } },
-            data: { status: "SUBMITTED", messageId: "wa-1", providerStatus: "Success" },
+            data: { status: "SUBMITTED", messageId: "42762", providerStatus: "sent" },
         });
         expect(prismaMock.broadcastDelivery.update).toHaveBeenNthCalledWith(2, {
             where: { broadcastId_phone: { broadcastId: "broadcast-1", phone: "966500000002" } },

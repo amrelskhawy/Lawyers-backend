@@ -4,6 +4,15 @@
  */
 
 const WAAPI_BASE_URL = "https://waapi.octopusteam.net/api";
+/** Without this, a stalled WAAPI request hangs forever and blocks every
+ *  later recipient in the same broadcast, since sends happen sequentially. */
+const WAAPI_TIMEOUT_MS = 30_000;
+
+function withTimeout(): { signal: AbortSignal; cancel: () => void } {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error(`WAAPI request timed out after ${WAAPI_TIMEOUT_MS}ms`)), WAAPI_TIMEOUT_MS);
+    return { signal: controller.signal, cancel: () => clearTimeout(timer) };
+}
 
 interface WaapiSendResult {
     message_status: string;
@@ -11,7 +20,10 @@ interface WaapiSendResult {
         from: string;
         to: string;
         status_code: number;
-        message_id: string;
+        /** WAAPI returns this as a JSON number, not a string — callers must String() it before storing. */
+        message_id: string | number;
+        /** The actual message status ("sent", etc.) — same vocabulary as checkMessagesStatus. */
+        status?: string;
     };
 }
 
@@ -69,11 +81,18 @@ export async function checkMessagesStatus(messageIds: string[]): Promise<WaapiMe
     const form = new FormData();
     for (const id of messageIds) form.append("message_ids[]", id);
 
-    const res = await fetch(`${WAAPI_BASE_URL}/messages/status`, {
-        method: "POST",
-        headers: { "X-Auth-Key": authkey },
-        body: form,
-    });
+    const { signal, cancel } = withTimeout();
+    let res: Response;
+    try {
+        res = await fetch(`${WAAPI_BASE_URL}/messages/status`, {
+            method: "POST",
+            headers: { "X-Auth-Key": authkey },
+            body: form,
+            signal,
+        });
+    } finally {
+        cancel();
+    }
     if (!res.ok) {
         const text = await res.text();
         throw new Error(`WAAPI message status check failed (${res.status}): ${text}`);
@@ -99,10 +118,17 @@ export async function sendWhatsAppMessage(
     form.append("to", to);
     form.append("message", message);
 
-    const res = await fetch(`${WAAPI_BASE_URL}/create-message`, {
-        method: "POST",
-        body: form,
-    });
+    const { signal, cancel } = withTimeout();
+    let res: Response;
+    try {
+        res = await fetch(`${WAAPI_BASE_URL}/create-message`, {
+            method: "POST",
+            body: form,
+            signal,
+        });
+    } finally {
+        cancel();
+    }
 
     return parseWaapiResponse(res, "send message");
 }
@@ -130,10 +156,17 @@ export async function sendWhatsAppFile(
         form.append("message", caption);
     }
 
-    const res = await fetch(`${WAAPI_BASE_URL}/create-message`, {
-        method: "POST",
-        body: form,
-    });
+    const { signal, cancel } = withTimeout();
+    let res: Response;
+    try {
+        res = await fetch(`${WAAPI_BASE_URL}/create-message`, {
+            method: "POST",
+            body: form,
+            signal,
+        });
+    } finally {
+        cancel();
+    }
 
     return parseWaapiResponse(res, "send file");
 }

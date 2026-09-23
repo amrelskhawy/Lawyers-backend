@@ -197,8 +197,8 @@ export class BroadcastsService {
                     where: { broadcastId_phone: { broadcastId, phone } },
                     data: {
                         status: "SUBMITTED",
-                        messageId: result.data?.message_id ?? null,
-                        providerStatus: result.message_status ?? null,
+                        messageId: result.data?.message_id != null ? String(result.data.message_id) : null,
+                        providerStatus: result.data?.status ?? result.message_status ?? null,
                     },
                 });
                 sent++;
