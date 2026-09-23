@@ -26,6 +26,12 @@ export const listBroadcastDeliveries = asyncHandler(async (req: Request, res: Re
     res.status(200).json(new AppResponse(true, "BROADCAST_DELIVERIES_RETRIEVED", data, 200, meta));
 });
 
+export const refreshBroadcastDeliveryStatuses = asyncHandler(async (req: Request, res: Response) => {
+    const messageIds = Array.isArray(req.body?.messageIds) ? req.body.messageIds.map(String) : [];
+    const updates = await broadcastsService.refreshDeliveryStatuses(messageIds);
+    res.status(200).json(new AppResponse(true, "BROADCAST_DELIVERY_STATUSES_REFRESHED", updates));
+});
+
 export const broadcastToUsers = asyncHandler(async (req: Request, res: Response) => {
     const result = await broadcastsService.sendToUsers(payload(req));
     res.status(200).json(new AppResponse(true, "BROADCAST_SENT", result));

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { sendWhatsAppFile, sendWhatsAppMessage } from "./waapi.service.js";
+import { checkMessagesStatus, sendWhatsAppFile, sendWhatsAppMessage } from "./waapi.service.js";
 
 const fetchMock = vi.fn();
 
@@ -52,5 +52,33 @@ describe("sendWhatsAppMessage", () => {
         );
 
         await expect(sendWhatsAppMessage("966500000000", "hi")).rejects.toThrow(/WAAPI/);
+    });
+});
+
+describe("checkMessagesStatus", () => {
+    it("returns empty without calling WAAPI when there are no ids", async () => {
+        await expect(checkMessagesStatus([])).resolves.toEqual([]);
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("authenticates with X-Auth-Key and maps the returned statuses", async () => {
+        fetchMock.mockResolvedValue(
+            waapiResponse({ data: [{ message_id: 89, status: "delivered" }, { message_id: 90, status: "failed" }] }),
+        );
+
+        await expect(checkMessagesStatus(["89", "90"])).resolves.toEqual([
+            { message_id: "89", status: "delivered" },
+            { message_id: "90", status: "failed" },
+        ]);
+
+        const [url, options] = fetchMock.mock.calls[0];
+        expect(url).toBe("https://waapi.octopusteam.net/api/messages/status");
+        expect(options.headers).toMatchObject({ "X-Auth-Key": "auth" });
+    });
+
+    it("throws when WAAPI responds with a non-ok status", async () => {
+        fetchMock.mockResolvedValue(waapiResponse({ message: "nope" }, false));
+
+        await expect(checkMessagesStatus(["89"])).rejects.toThrow(/WAAPI/);
     });
 });

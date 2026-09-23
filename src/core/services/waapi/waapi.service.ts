@@ -44,6 +44,45 @@ function getKeys() {
     return { appkey, authkey };
 }
 
+function getAuthKey() {
+    const authkey = process.env.WAAPI_AUTH_KEY;
+    if (!authkey) {
+        throw new Error("WAAPI_AUTH_KEY must be set");
+    }
+    return authkey;
+}
+
+export interface WaapiMessageStatus {
+    message_id: string;
+    status: "queued" | "sent" | "delivered" | "read" | "failed" | string;
+}
+
+/**
+ * Check delivery status for a batch of previously sent messages.
+ * The send-time response only confirms WAAPI accepted the message — the
+ * receiving number may still bounce it later, which only this endpoint reports.
+ */
+export async function checkMessagesStatus(messageIds: string[]): Promise<WaapiMessageStatus[]> {
+    if (!messageIds.length) return [];
+    const authkey = getAuthKey();
+
+    const form = new FormData();
+    for (const id of messageIds) form.append("message_ids[]", id);
+
+    const res = await fetch(`${WAAPI_BASE_URL}/messages/status`, {
+        method: "POST",
+        headers: { "X-Auth-Key": authkey },
+        body: form,
+    });
+    if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`WAAPI message status check failed (${res.status}): ${text}`);
+    }
+    const body = await res.json();
+    const list = Array.isArray(body) ? body : (body.data ?? []);
+    return list.map((entry: any) => ({ message_id: String(entry.message_id), status: entry.status }));
+}
+
 /**
  * Send a plain text WhatsApp message.
  */

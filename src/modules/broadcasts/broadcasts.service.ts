@@ -3,7 +3,7 @@ import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureProfileImagesFolder } from "../../core/services/google/profile-images-folder.js";
-import { sendWhatsAppFile, sendWhatsAppMessage } from "../../core/services/waapi/waapi.service.js";
+import { checkMessagesStatus, sendWhatsAppFile, sendWhatsAppMessage } from "../../core/services/waapi/waapi.service.js";
 import { fixFileNameEncoding } from "../../core/utils/wa-file.js";
 import { buildMeta, parseListQuery } from "../../core/utils/pagination.js";
 
@@ -102,6 +102,32 @@ export class BroadcastsService {
             }),
         ]);
         return { data: rows, meta: buildMeta(total, q.page, q.limit) };
+    }
+
+    /**
+     * Re-checks provider status for the given WAAPI message ids. `SUBMITTED`
+     * only means WAAPI accepted the message at send time — the number may
+     * still bounce it afterwards, which this is the only way to detect.
+     */
+    async refreshDeliveryStatuses(messageIds: string[]) {
+        const ids = [...new Set(messageIds.filter(Boolean))];
+        if (!ids.length) return [];
+
+        const statuses = await checkMessagesStatus(ids);
+        const updates = await Promise.all(
+            statuses.map(async ({ message_id, status }) => {
+                const data: Prisma.BroadcastDeliveryUpdateManyMutationInput =
+                    status === "failed"
+                        ? { status: "FAILED", providerStatus: status, failureReason: "WAAPI: تعذر تسليم الرسالة" }
+                        : { providerStatus: status };
+                const { count } = await prisma.broadcastDelivery.updateMany({
+                    where: { messageId: message_id, status: { not: "FAILED" } },
+                    data,
+                });
+                return count ? { messageId: message_id, status: status === "failed" ? "FAILED" : undefined, providerStatus: status } : null;
+            }),
+        );
+        return updates.filter((update): update is NonNullable<typeof update> => update !== null);
     }
 
     private async deliver(people: Recipient[], audience: BroadcastAudience, input: BroadcastInput) {
