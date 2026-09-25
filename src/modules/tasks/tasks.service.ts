@@ -110,14 +110,21 @@ export class TasksService {
     }
 
     /**
-     * How many of my visible tasks are still open (anything but DONE). Backs the
-     * sidebar badge, so it stays intentionally cheap — a count, never the rows.
+     * How many of my visible tasks are still open (anything but DONE), plus the
+     * per-tab counts for the tasks page. Backs the sidebar badge, so it stays
+     * intentionally cheap — counts, never the rows. Each tab uses the same
+     * filters the list is fetched with, so a tab's number matches its rows.
      */
     static async openCount(user: TaskActor) {
-        const count = await prisma.task.count({
-            where: { ...buildTaskScopeWhere(user, {}), status: { not: "DONE" } },
-        });
-        return { count };
+        const count = (filters: TaskFilters) =>
+            prisma.task.count({ where: buildTaskScopeWhere(user, filters) });
+        const [all, assigned, created, completed] = await Promise.all([
+            count({ excludeStatus: "DONE" }),
+            count({ mine: "assigned", excludeStatus: "DONE" }),
+            count({ mine: "created", excludeStatus: "DONE" }),
+            count({ status: "DONE" }),
+        ]);
+        return { count: all, scopes: { all, assigned, created, completed } };
     }
 
     /** Staff to pick from when assigning. Any authenticated user may read it. */

@@ -83,7 +83,7 @@
  * /tasks/open-count:
  *   get:
  *     tags: [Tasks]
- *     summary: How many of my visible tasks are not DONE (sidebar badge)
+ *     summary: How many of my visible tasks are not DONE (sidebar badge), plus per-tab counts (all, assigned, created, completed)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Count retrieved }
