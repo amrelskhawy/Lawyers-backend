@@ -225,18 +225,14 @@ export class CasesService {
         }
 
         // Table path: paginate and attach summary counts for the dashboard cards.
-        // `where` carries the role/search/degree/lawyer filters only. With no filter
-        // active at all, the table shows everything (open + closed). Activating the
-        // "closed" toggle narrows to closed cases; activating a degree card narrows
-        // to open cases in that degree — matching the (always open-only) card counts,
-        // so a closed case is never shown under a degree it's no longer counted in.
+        // `where` carries the role/search/degree/lawyer filters only. The table shows
+        // open cases by default (matching the always open-only degree card counts);
+        // the "closed" toggle switches it to closed cases only.
         const q = parseListQuery(opts.query ?? {}, { defaultLimit: 10 });
         const openWhere: Prisma.CaseWhereInput = { AND: [where, { completedAt: null }] };
         const listWhere: Prisma.CaseWhereInput = opts.onlyClosed
             ? { AND: [where, { completedAt: { not: null } }] }
-            : opts.caseDegree
-              ? openWhere
-              : where;
+            : openWhere;
         const [total, data, degreeGroups, pendingCount, closedCount] = await Promise.all([
             prisma.case.count({ where: listWhere }),
             prisma.case.findMany({
