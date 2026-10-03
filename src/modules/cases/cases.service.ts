@@ -500,6 +500,7 @@ export class CasesService {
                     consultant: { connect: { id: payload.lawyerId } },
                     consultantName: payload.lawyerName ?? user.name,
                     consultantAssignmentStatus: "PENDING",
+                    consultantAssignedAt: new Date(),
                     consultantAssignmentRejectedAt: null,
                     consultantAssignmentRejectionReason: null,
                 }
@@ -508,6 +509,7 @@ export class CasesService {
                     preferredLawyer: { connect: { id: payload.lawyerId } },
                     preferredLawyerName: payload.lawyerName ?? user.name,
                     assignmentStatus: "PENDING",
+                    lawyerAssignedAt: new Date(),
                     assignmentRejectedAt: null,
                     assignmentRejectionReason: null,
                 };
@@ -567,6 +569,7 @@ export class CasesService {
                     consultantAssignmentRejectionReason: reason,
                     consultant: { disconnect: true },
                     consultantName: null,
+                    consultantAssignedAt: null,
                 }
                 : {
                     assignmentStatus: "REJECTED",
@@ -574,6 +577,7 @@ export class CasesService {
                     assignmentRejectionReason: reason,
                     preferredLawyer: { disconnect: true },
                     preferredLawyerName: null,
+                    lawyerAssignedAt: null,
                     wantsSpecificLawyer: false,
                 };
 
@@ -657,6 +661,7 @@ export class CasesService {
                     consultantAssignmentRejectionReason: null,
                     consultant: { disconnect: true },
                     consultantName: null,
+                    consultantAssignedAt: null,
                 }
                 : {
                     assignmentStatus: "UNASSIGNED",
@@ -664,6 +669,7 @@ export class CasesService {
                     assignmentRejectionReason: null,
                     preferredLawyer: { disconnect: true },
                     preferredLawyerName: null,
+                    lawyerAssignedAt: null,
                     wantsSpecificLawyer: false,
                 };
 
