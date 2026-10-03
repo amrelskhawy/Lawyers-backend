@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const statusEnum = z.enum(["DRAFT", "PUBLISHED"]);
+export const categoryEnum = z.enum(["ARTICLE", "NEWS"]);
 
 /**
  * A slug is optional on write — when omitted the service derives one from the
@@ -23,6 +24,7 @@ export const CreateArticleSchema = z.object({
     content: z.string().trim().min(1, "Content is required").max(200_000),
     coverImage: z.string().trim().url("Invalid image URL").nullable().optional(),
     status: statusEnum.optional(),
+    category: categoryEnum.optional(),
 
     // ── SEO ──────────────────────────────────────────────────────────────
     // Capped a little above what Google shows so a writer who deliberately

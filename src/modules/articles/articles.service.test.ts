@@ -172,9 +172,65 @@ describe("public reads", () => {
 
         await service.listPublic({});
 
+        // Blog articles by default, so the existing /articles feed never shows news.
         expect(prismaMock.article.count).toHaveBeenCalledWith({
-            where: { status: "PUBLISHED" },
+            where: { status: "PUBLISHED", category: "ARTICLE" },
         });
+    });
+
+    it("lists only news when asked for the news section", async () => {
+        prismaMock.article.count.mockResolvedValue(0);
+        prismaMock.article.findMany.mockResolvedValue([]);
+
+        await service.listPublic({ category: "NEWS" });
+
+        expect(prismaMock.article.count).toHaveBeenCalledWith({
+            where: { status: "PUBLISHED", category: "NEWS" },
+        });
+    });
+
+    it("serves a news item under /news and keeps the related rail in its section", async () => {
+        prismaMock.article.findFirst.mockResolvedValue({
+            id: "n1",
+            slug: "new-branch",
+            title: "New branch",
+            category: "NEWS",
+        });
+        prismaMock.article.findMany.mockResolvedValue([]);
+
+        const item: any = await service.getPublicBySlug("new-branch");
+
+        expect(item.seo.canonical).toBe("https://www.saadalboqami.com/news/new-branch");
+        expect(prismaMock.article.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { status: "PUBLISHED", category: "NEWS", id: { not: "n1" } },
+            }),
+        );
+    });
+});
+
+describe("category", () => {
+    it("defaults new items to ARTICLE and stores NEWS when sent", async () => {
+        prismaMock.article.findFirst.mockResolvedValue(null);
+        prismaMock.article.create.mockImplementation(({ data }: any) => data);
+
+        const plain: any = await service.create({ title: "A", content: "<p>a</p>" }, author);
+        const news: any = await service.create(
+            { title: "B", content: "<p>b</p>", category: "NEWS" },
+            author,
+        );
+
+        expect(plain.category).toBe("ARTICLE");
+        expect(news.category).toBe("NEWS");
+    });
+
+    it("filters the dashboard list by category", async () => {
+        prismaMock.article.count.mockResolvedValue(0);
+        prismaMock.article.findMany.mockResolvedValue([]);
+
+        await service.list({ category: "NEWS" });
+
+        expect(prismaMock.article.count).toHaveBeenCalledWith({ where: { category: "NEWS" } });
     });
 });
 
@@ -237,7 +293,8 @@ describe("deriveMetaDescription", () => {
 describe("sitemap", () => {
     it("lists only published, indexable articles", async () => {
         prismaMock.article.findMany.mockResolvedValue([
-            { slug: "post-a", updatedAt: new Date("2026-01-02T00:00:00Z"), publishedAt: null },
+            { slug: "post-a", category: "ARTICLE", updatedAt: new Date("2026-01-02T00:00:00Z"), publishedAt: null },
+            { slug: "news-a", category: "NEWS", updatedAt: new Date("2026-01-03T00:00:00Z"), publishedAt: null },
         ]);
 
         const xml = await service.sitemap();
@@ -246,7 +303,9 @@ describe("sitemap", () => {
             expect.objectContaining({ where: { status: "PUBLISHED", noIndex: false } }),
         );
         expect(xml).toContain("<loc>https://www.saadalboqami.com/articles</loc>");
+        expect(xml).toContain("<loc>https://www.saadalboqami.com/news</loc>");
         expect(xml).toContain(`<loc>${articleUrl("post-a")}</loc>`);
+        expect(xml).toContain("<loc>https://www.saadalboqami.com/news/news-a</loc>");
         expect(xml).toContain("<lastmod>2026-01-02T00:00:00.000Z</lastmod>");
     });
 
@@ -380,6 +439,7 @@ describe("Arabic search", () => {
             expect.objectContaining({
                 where: {
                     status: "PUBLISHED",
+                    category: "ARTICLE",
                     searchText: { contains: "الاجراءات" },
                 },
             }),
@@ -393,7 +453,7 @@ describe("Arabic search", () => {
         await service.listPublic({ language: "ar" });
 
         expect(prismaMock.article.findMany).toHaveBeenCalledWith(
-            expect.objectContaining({ where: { status: "PUBLISHED", language: "ar" } }),
+            expect.objectContaining({ where: { status: "PUBLISHED", category: "ARTICLE", language: "ar" } }),
         );
     });
 

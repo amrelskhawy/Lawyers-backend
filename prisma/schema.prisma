@@ -839,6 +839,13 @@ enum ArticleStatus {
   PUBLISHED
 }
 
+/// ARTICLE is a blog post (/articles); NEWS is a company announcement (/news).
+/// Both share the same editor, workflow and SEO — only the public section differs.
+enum ArticleCategory {
+  ARTICLE
+  NEWS
+}
+
 /// A blog article written in the dashboard by an ADMIN/MODERATOR. Read-only for
 /// the public site: no comments, no likes — just the piece itself. `content`
 /// holds the rich-text HTML produced by the editor (fonts, sizes, colours,
@@ -886,6 +893,7 @@ model Article {
   /// majority of real queries — see normalizeArabic().
   searchText      String   @default("")
 
+  category    ArticleCategory @default(ARTICLE)
   status      ArticleStatus @default(DRAFT)
   /// Set the first time the article goes PUBLISHED; kept afterwards so the
   /// public list keeps a stable order across edits.
@@ -900,6 +908,7 @@ model Article {
   updatedAt DateTime @updatedAt
 
   @@index([status, publishedAt])
+  @@index([category, status, publishedAt])
   @@index([status, language])
   @@index([createdById])
   @@index([updatedById])

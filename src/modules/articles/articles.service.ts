@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { ArticleCategory, Prisma } from "@prisma/client";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { buildMeta, parseListQuery } from "../../core/utils/pagination.js";
@@ -12,6 +12,7 @@ import {
     articleInclude,
     articleUrl,
     buildSearchText,
+    CATEGORY_PATH,
     buildSitemapXml,
     deriveExcerpt,
     deriveMetaDescription,
@@ -23,6 +24,11 @@ import {
     SITE_URL,
     slugify,
 } from "./utils/index.js";
+
+/** Reads `?category=` off a query; anything else means "not specified". */
+function parseCategory(value: unknown): ArticleCategory | undefined {
+    return value === "ARTICLE" || value === "NEWS" ? value : undefined;
+}
 
 
 export class ArticlesService {
@@ -52,6 +58,8 @@ export class ArticlesService {
         if (query.status === "DRAFT" || query.status === "PUBLISHED") {
             where.status = query.status;
         }
+        const category = parseCategory(query.category);
+        if (category) where.category = category;
         if (q.search) {
             // Matched against the normalised blob, not the display columns, so
             // "الاجراءات" finds an article titled "الإجراءات".
@@ -103,6 +111,7 @@ export class ArticlesService {
                 coverImage: payload.coverImage ?? null,
                 noIndex: payload.noIndex ?? false,
                 language: payload.language ?? detectLanguage(payload.title, content),
+                category: payload.category ?? "ARTICLE",
                 searchText: buildSearchText(fields),
                 status,
                 publishedAt: status === "PUBLISHED" ? new Date() : null,
@@ -125,6 +134,7 @@ export class ArticlesService {
             content,
             coverImage: payload.coverImage,
             status: payload.status,
+            category: payload.category,
             noIndex: payload.noIndex,
             updatedBy: { connect: { id: user.id } },
         };
@@ -282,6 +292,7 @@ export class ArticlesService {
         keywords?: string[];
         noIndex?: boolean;
         language?: string;
+        category?: ArticleCategory;
     }>(article: T) {
         const language = article.language === "en" ? "en" : "ar";
         return {
@@ -295,7 +306,7 @@ export class ArticlesService {
                 dir: language === "ar" ? "rtl" : "ltr",
                 title: article.metaTitle?.trim() || article.title,
                 description: deriveMetaDescription(article),
-                canonical: articleUrl(article.slug),
+                canonical: articleUrl(article.slug, article.category),
                 image: article.coverImage ?? null,
                 keywords: article.keywords ?? [],
                 // `noindex` also has to keep the page out of the sitemap — see
@@ -315,14 +326,18 @@ export class ArticlesService {
     async sitemap() {
         const articles = await prisma.article.findMany({
             where: { status: "PUBLISHED", noIndex: false },
-            select: { slug: true, updatedAt: true, publishedAt: true },
+            select: { slug: true, category: true, updatedAt: true, publishedAt: true },
             orderBy: [{ publishedAt: "desc" }],
         });
 
         return buildSitemapXml([
-            { loc: `${SITE_URL}/articles`, changefreq: "daily", priority: "0.8" },
+            ...Object.values(CATEGORY_PATH).map((path) => ({
+                loc: `${SITE_URL}/${path}`,
+                changefreq: "daily",
+                priority: "0.8",
+            })),
             ...articles.map((article) => ({
-                loc: articleUrl(article.slug),
+                loc: articleUrl(article.slug, article.category),
                 lastmod: article.updatedAt ?? article.publishedAt,
                 changefreq: "weekly",
                 priority: "0.7",
@@ -334,7 +349,12 @@ export class ArticlesService {
     async listPublic(query: Record<string, unknown>) {
         const q = parseListQuery(query, { defaultLimit: 9, maxLimit: 50 });
 
-        const where: Prisma.ArticleWhereInput = { status: "PUBLISHED" };
+        // Defaults to blog articles so the existing /articles feed is unchanged;
+        // the news section asks for `?category=NEWS`.
+        const where: Prisma.ArticleWhereInput = {
+            status: "PUBLISHED",
+            category: parseCategory(query.category) ?? "ARTICLE",
+        };
         if (q.search) {
             where.searchText = { contains: normalizeArabic(q.search) };
         }
@@ -367,9 +387,9 @@ export class ArticlesService {
         });
         if (!article) throw new AppResponse(false, "ARTICLE_NOT_FOUND", null, 404);
 
-        // Small "keep reading" rail — never the article being read.
+        // Small "keep reading" rail from the same section — never the article being read.
         const related = await prisma.article.findMany({
-            where: { status: "PUBLISHED", id: { not: article.id } },
+            where: { status: "PUBLISHED", category: article.category, id: { not: article.id } },
             select: { ...PUBLIC_SELECT, content: false },
             orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
             take: 3,

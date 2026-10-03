@@ -23,6 +23,10 @@
  *         status:
  *           type: string
  *           enum: [DRAFT, PUBLISHED]
+ *         category:
+ *           type: string
+ *           enum: [ARTICLE, NEWS]
+ *           description: ARTICLE is served under /articles, NEWS under /news.
  *         publishedAt:
  *           type: string
  *           format: date-time
@@ -54,6 +58,10 @@
  *         status:
  *           type: string
  *           enum: [DRAFT, PUBLISHED]
+ *         category:
+ *           type: string
+ *           enum: [ARTICLE, NEWS]
+ *           default: ARTICLE
  *     UpdateArticleInput:
  *       type: object
  *       properties:
@@ -70,6 +78,9 @@
  *         status:
  *           type: string
  *           enum: [DRAFT, PUBLISHED]
+ *         category:
+ *           type: string
+ *           enum: [ARTICLE, NEWS]
  *
  * tags:
  *   - name: Articles
@@ -95,6 +106,9 @@
  *       - in: query
  *         name: status
  *         schema: { type: string, enum: [DRAFT, PUBLISHED] }
+ *       - in: query
+ *         name: category
+ *         schema: { type: string, enum: [ARTICLE, NEWS] }
  *     responses:
  *       200:
  *         description: A page of articles with pagination meta
@@ -238,6 +252,9 @@
  *       - in: query
  *         name: search
  *         schema: { type: string }
+ *       - in: query
+ *         name: category
+ *         schema: { type: string, enum: [ARTICLE, NEWS], default: ARTICLE }
  *     responses:
  *       200:
  *         description: A page of published articles (cards, no body)

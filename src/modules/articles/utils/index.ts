@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { ArticleCategory, Prisma } from "@prisma/client";
 import { htmlToText } from "../../../core/utils/html-sanitize.js";
 
 /** Author/editor stamped on every write. */
@@ -30,6 +30,7 @@ export const PUBLIC_SELECT = {
     keywords: true,
     noIndex: true,
     language: true,
+    category: true,
     createdBy: { select: { name: true, picture: true } },
 } as const;
 
@@ -179,10 +180,16 @@ export function deriveMetaDescription(
     return `${(lastSpace > 80 ? clipped.slice(0, lastSpace) : clipped).trimEnd()}…`;
 }
 
+/** Public section each category is served under. */
+export const CATEGORY_PATH: Record<ArticleCategory, string> = {
+    ARTICLE: "articles",
+    NEWS: "news",
+};
+
 /** Absolute canonical URL for one article — what the sitemap and the reader
  * page's <link rel="canonical"> must agree on, character for character. */
-export function articleUrl(slug: string): string {
-    return `${SITE_URL}/articles/${encodeURIComponent(slug)}`;
+export function articleUrl(slug: string, category: ArticleCategory = "ARTICLE"): string {
+    return `${SITE_URL}/${CATEGORY_PATH[category]}/${encodeURIComponent(slug)}`;
 }
 
 /** XML text escape. Titles carry quotes and ampersands often enough that an
