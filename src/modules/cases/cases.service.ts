@@ -125,8 +125,6 @@ export interface CaseListOptions {
     lawyerId?: string;
     /** When true, restrict to cases that have been marked completed (closedAt IS NOT NULL). */
     onlyClosed?: boolean;
-    /** When true, hide closed cases (completedAt IS NOT NULL) — closed cases live on their own page. */
-    excludeClosed?: boolean;
     /** Split the case list by the real-customer flag: true → Client Cases, false → Customer Meetings. */
     isRealCustomer?: boolean;
     /** Restrict to one customer's cases — used by the fee-contract case picker. */
@@ -228,16 +226,15 @@ export class CasesService {
 
         // Table path: paginate and attach summary counts for the dashboard cards.
         // `where` carries the role/search/degree/lawyer filters only. With no filter
-        // active at all, the table shows everything (open + closed). `onlyClosed`
-        // narrows to closed cases (the Closed Cases page); `excludeClosed` (the
-        // Client Cases page) or a degree card narrows to open cases — matching the
-        // (always open-only) card counts, so a closed case is never shown under a
-        // degree it's no longer counted in.
+        // active at all, the table shows everything (open + closed). Activating the
+        // "closed" toggle narrows to closed cases; activating a degree card narrows
+        // to open cases in that degree — matching the (always open-only) card counts,
+        // so a closed case is never shown under a degree it's no longer counted in.
         const q = parseListQuery(opts.query ?? {}, { defaultLimit: 10 });
         const openWhere: Prisma.CaseWhereInput = { AND: [where, { completedAt: null }] };
         const listWhere: Prisma.CaseWhereInput = opts.onlyClosed
             ? { AND: [where, { completedAt: { not: null } }] }
-            : opts.excludeClosed || opts.caseDegree
+            : opts.caseDegree
               ? openWhere
               : where;
         const [total, data, degreeGroups, pendingCount, closedCount] = await Promise.all([

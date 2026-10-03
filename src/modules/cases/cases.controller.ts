@@ -54,7 +54,6 @@ export const listCases = asyncHandler(async (req: AuthRequest, res: Response) =>
         caseDegree: asStr(req.query.caseDegree) as never,
         lawyerId: asStr(req.query.lawyerId),
         onlyClosed: req.query.onlyClosed === "true",
-        excludeClosed: req.query.excludeClosed === "true",
         isRealCustomer: realCustomer,
         customerId: asStr(req.query.customerId),
     });
