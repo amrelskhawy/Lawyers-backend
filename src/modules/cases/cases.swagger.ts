@@ -20,6 +20,9 @@
  *         agencyNumber: { type: string, nullable: true }
  *         wantsSpecificLawyer: { type: boolean }
  *         preferredLawyerId: { type: string, nullable: true }
+ *         lawyerAssignedAt: { type: string, format: date-time, nullable: true }
+ *         consultantId: { type: string, nullable: true }
+ *         consultantAssignedAt: { type: string, format: date-time, nullable: true }
  *         sessionReceiverId: { type: string, nullable: true }
  *         sessionDate: { type: string, format: date-time, nullable: true }
  *         hasStructuredNotes: { type: boolean }

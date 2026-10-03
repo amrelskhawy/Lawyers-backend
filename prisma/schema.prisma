@@ -412,6 +412,8 @@ model Case {
   preferredLawyer           User?                @relation("CasePreferredLawyer", fields: [preferredLawyerId], references: [id])
   preferredLawyerName       String?
   assignmentStatus          CaseAssignmentStatus @default(UNASSIGNED)
+  // When the current lawyer was assigned (set on assign, cleared on reject/unassign)
+  lawyerAssignedAt          DateTime?
   assignmentRejectedAt      DateTime?
   assignmentRejectionReason String?
 
@@ -420,6 +422,8 @@ model Case {
   consultant                          User?                @relation("CaseConsultant", fields: [consultantId], references: [id])
   consultantName                      String?
   consultantAssignmentStatus          CaseAssignmentStatus @default(UNASSIGNED)
+  // When the current consultant was assigned (set on assign, cleared on reject/unassign)
+  consultantAssignedAt                DateTime?
   consultantAssignmentRejectedAt      DateTime?
   consultantAssignmentRejectionReason String?
 
