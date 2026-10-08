@@ -48,6 +48,7 @@ export const loginUser = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const logoutUser = asyncHandler(async (req: Request, res: Response) => {
+    await authService.logout(req.cookies.token);
     res.clearCookie("token", {
         httpOnly: true,
         sameSite: "none",

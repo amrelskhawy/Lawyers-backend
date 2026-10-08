@@ -6,6 +6,7 @@ import { buildMeta, parseListQuery, PageMeta } from "../../core/utils/pagination
 import { CreateUserPayload, UpdateUserPayload } from "./users.types.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureProfileImagesFolder } from "../../core/services/google/profile-images-folder.js";
+import { SESSION_TTL_MS } from "../../core/utils/token.js";
 
 const USER_SELECT = {
     id: true,
@@ -18,9 +19,21 @@ const USER_SELECT = {
     email: true,
     role: true,
     isVerified: true,
+    lastLoginAt: true,
+    lastLogoutAt: true,
     createdAt: true,
     updatedAt: true,
 } as const;
+
+/** Derive `isLoggedIn`: last login is within the session lifetime and not followed by a logout. */
+const withLoginStatus = <T extends { lastLoginAt: Date | null; lastLogoutAt: Date | null }>(user: T) => {
+    const { lastLoginAt, lastLogoutAt } = user;
+    const isLoggedIn =
+        !!lastLoginAt &&
+        Date.now() - lastLoginAt.getTime() < SESSION_TTL_MS &&
+        (!lastLogoutAt || lastLogoutAt < lastLoginAt);
+    return { ...user, isLoggedIn };
+};
 
 export class UsersService {
     /**
@@ -57,7 +70,7 @@ export class UsersService {
     async getUserById(id: string) {
         const user = await prisma.user.findUnique({ where: { id }, select: USER_SELECT });
         if (!user) throw new AppResponse(false, "USER_NOT_FOUND", null, 404);
-        return user;
+        return withLoginStatus(user);
     }
 
     /**
@@ -65,9 +78,11 @@ export class UsersService {
      * degree) to a set of selected user rows. Closed cases (completedAt set)
      * are excluded so counts reflect only open accepted cases.
      */
-    private async enrichWithCaseCounts<T extends { id: string }>(users: T[]) {
+    private async enrichWithCaseCounts<
+        T extends { id: string; lastLoginAt: Date | null; lastLogoutAt: Date | null },
+    >(users: T[]) {
         const userIds = users.map((u) => u.id);
-        if (userIds.length === 0) return users;
+        if (userIds.length === 0) return [];
 
         // Count accepted case assignments per user across both the lawyer slot
         // (preferredLawyer/assignmentStatus) and the consultant slot
@@ -144,7 +159,7 @@ export class UsersService {
         for (const row of consultantClosed) addClosed(row.consultantId, row._count._all);
 
         return users.map((u) => ({
-            ...u,
+            ...withLoginStatus(u),
             acceptedCasesCount: countMap.get(u.id) ?? 0,
             acceptedCasesByDegree: degreeMap.get(u.id) ?? {},
             closedCasesCount: closedMap.get(u.id) ?? 0,

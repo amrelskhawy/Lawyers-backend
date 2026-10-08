@@ -1,6 +1,7 @@
 import prisma from "../../core/db/prisma.js";
 import bcrypt from "bcrypt";
 import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
 import { generateToken } from "../../core/utils/token.js";
 import { hashToken } from "../../core/utils/hash.js";
 import { sendEmail } from "../../core/utils/email.js";
@@ -24,6 +25,7 @@ export class AuthService {
                 name,
                 email,
                 password: hashedPassword,
+                lastLoginAt: new Date(),
             },
         });
 
@@ -55,6 +57,7 @@ export class AuthService {
             throw new AppResponse(false, "AUTH_PASSWORD_INCORRECT", null, 401);
         }
 
+        await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
         const token = generateToken(user.id);
 
         return {
@@ -68,6 +71,18 @@ export class AuthService {
             },
             token,
         };
+    }
+
+    /** Record the logout time for the token's owner; invalid/expired tokens are ignored. */
+    async logout(token?: string) {
+        const secret = process.env.JWT_SECRET;
+        if (!token || !secret) return;
+        try {
+            const { id } = jwt.verify(token, secret) as { id: string };
+            await prisma.user.update({ where: { id }, data: { lastLogoutAt: new Date() } });
+        } catch {
+            // Logout must always succeed for the client, even with a stale token.
+        }
     }
 
     async verifyEmailInitiate(userId: string) {

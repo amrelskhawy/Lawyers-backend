@@ -20,6 +20,11 @@ model User {
   role       Role    @default(RECEPTIONIST)
   isVerified Boolean @default(false)
 
+  // Session tracking (JWTs are stateless): a user counts as logged in while
+  // their last login is within the token lifetime and not followed by a logout.
+  lastLoginAt  DateTime?
+  lastLogoutAt DateTime?
+
   tokens    Token[]
   organizer Organizer?
 
