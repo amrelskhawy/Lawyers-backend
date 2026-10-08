@@ -81,6 +81,13 @@ export const sendLawyerFeesContractSigningLinkWhatsapp = asyncHandler(
     },
 );
 
+export const sendLawyerFeesContractSigningLinkEmail = asyncHandler(
+    async (req: AuthRequest, res: Response) => {
+        const data = await service.sendSigningLinkByEmail(req.params.id as string);
+        res.status(200).json(new AppResponse(true, "SIGNING_LINK_EMAIL_SENT_SUCCESS", data));
+    },
+);
+
 // ============ Public (no-auth) signing endpoints ============
 
 export const verifySigningIdentity = asyncHandler(

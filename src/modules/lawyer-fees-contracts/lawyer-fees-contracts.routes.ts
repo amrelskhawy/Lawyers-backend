@@ -10,6 +10,7 @@ import {
     generateLawyerFeesContractPdf,
     createLawyerFeesContractSigningLink,
     sendLawyerFeesContractSigningLinkWhatsapp,
+    sendLawyerFeesContractSigningLinkEmail,
     verifySigningIdentity,
     submitSignedContract,
 } from "./lawyer-fees-contracts.controller.js";
@@ -55,6 +56,13 @@ router.post(
     requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
     logActivity("SEND_SIGNING_LINK", "LawyerFeesContract"),
     sendLawyerFeesContractSigningLinkWhatsapp,
+);
+router.post(
+    "/:id/signing-link/send-email",
+    protect,
+    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    logActivity("SEND_SIGNING_LINK", "LawyerFeesContract"),
+    sendLawyerFeesContractSigningLinkEmail,
 );
 
 export default router;

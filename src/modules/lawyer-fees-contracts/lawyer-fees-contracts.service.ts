@@ -4,6 +4,7 @@ import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { sendWhatsAppMessage } from "../../core/services/waapi/waapi.service.js";
+import { sendEmailWithTemplate } from "../../core/utils/email.js";
 import { renderLawyerFeesContractPdf } from "./lawyer-fees-pdf.service.js";
 import type { UpdateLawyerFeesContractPayload } from "./lawyer-fees-contracts.validator.js";
 import { parseListQuery, buildMeta, type PageMeta } from "../../core/utils/pagination.js";
@@ -337,7 +338,7 @@ export class LawyerFeesContractsService {
 
     /**
      * Reuse the contract's current token if still valid (not used, not expired);
-     * otherwise issue a fresh one. Used by the "send via WhatsApp" action so
+     * otherwise issue a fresh one. Used by the "send via WhatsApp/email" actions so
      * that clicking it after a recently-generated link doesn't invalidate the
      * URL the moderator just copied.
      */
@@ -366,7 +367,7 @@ export class LawyerFeesContractsService {
         return this.createSigningLink(id);
     }
 
-    async sendSigningLinkOnWhatsapp(id: string) {
+    private async loadContractForSending(id: string) {
         const c = await prisma.lawyerFeesContract.findUnique({
             where: { id },
             include: contractInclude,
@@ -374,6 +375,15 @@ export class LawyerFeesContractsService {
         if (!c || c.isDeleted) {
             throw new AppResponse(false, "LAWYER_FEES_CONTRACT_NOT_FOUND", null, 404);
         }
+        return c;
+    }
+
+    private signingGreeting(clientName: string | null): string {
+        return clientName ? `الأستاذ/ة ${clientName}` : "حضرتكم الكريمة";
+    }
+
+    async sendSigningLinkOnWhatsapp(id: string) {
+        const c = await this.loadContractForSending(id);
         const phone = c.clientPhone || c.customer?.phone;
         if (!phone) {
             throw new AppResponse(false, "CUSTOMER_PHONE_MISSING", null, 400);
@@ -381,7 +391,7 @@ export class LawyerFeesContractsService {
 
         const link = await this.ensureValidSigningLink(id);
 
-        const greeting = c.clientName ? `الأستاذ/ة ${c.clientName}` : "حضرتكم الكريمة";
+        const greeting = this.signingGreeting(c.clientName);
         const message =
             `السلام عليكم ورحمة الله وبركاته
 ${greeting}،
@@ -395,6 +405,24 @@ ${link.url}
 
         await sendWhatsAppMessage(phone, message);
         return { url: link.url, expiresAt: link.expiresAt, sentTo: phone };
+    }
+
+    async sendSigningLinkByEmail(id: string) {
+        const c = await this.loadContractForSending(id);
+        const email = c.customer?.email;
+        if (!email) {
+            throw new AppResponse(false, "CUSTOMER_EMAIL_MISSING", null, 400);
+        }
+
+        const link = await this.ensureValidSigningLink(id);
+
+        await sendEmailWithTemplate(
+            email,
+            "توقيع عقد أتعاب المحاماة - شركة سعد البقمي",
+            "contractSigningLink",
+            { greeting: this.signingGreeting(c.clientName), link: link.url },
+        );
+        return { url: link.url, expiresAt: link.expiresAt, sentTo: email };
     }
 
     private async loadByValidToken(token: string) {
