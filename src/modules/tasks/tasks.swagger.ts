@@ -58,6 +58,10 @@
  *       - in: query
  *         name: caseId
  *         schema: { type: string, format: uuid }
+ *       - in: query
+ *         name: userId
+ *         schema: { type: string, format: uuid }
+ *         description: Only tasks this user created or is assigned to, within my own scope
  *     responses:
  *       200: { description: Tasks retrieved }
  *   post:
@@ -85,6 +89,11 @@
  *     tags: [Tasks]
  *     summary: How many of my visible tasks are not DONE (sidebar badge), plus per-tab counts (all, assigned, created, completed)
  *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: userId
+ *         schema: { type: string, format: uuid }
+ *         description: Narrow the per-tab counts to this user; the badge count stays unfiltered
  *     responses:
  *       200: { description: Count retrieved }
  *

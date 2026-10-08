@@ -80,6 +80,15 @@ describe("buildTaskScopeWhere", () => {
             OR: [{ createdById: ME }, { assignees: { some: { userId: ME } } }],
         });
     });
+
+    it("ANDs a userId filter with my scope so it can only narrow what I see", () => {
+        expect(buildTaskScopeWhere(ME_USER, { userId: OTHER })).toEqual({
+            OR: [{ createdById: ME }, { assignees: { some: { userId: ME } } }],
+            AND: {
+                OR: [{ createdById: OTHER }, { assignees: { some: { userId: OTHER } } }],
+            },
+        });
+    });
 });
 
 describe("canEditTask", () => {

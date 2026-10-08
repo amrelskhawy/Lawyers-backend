@@ -10,6 +10,8 @@ export interface TaskFilters {
     excludeStatus?: TaskStatus;
     priority?: TaskPriority;
     caseId?: string;
+    /** Narrows to tasks this user created or is assigned to — within the caller's own scope, never beyond it. */
+    userId?: string;
 }
 
 export interface CreateTaskPayload {

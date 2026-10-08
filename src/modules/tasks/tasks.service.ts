@@ -36,6 +36,16 @@ export function buildTaskScopeWhere(
               : { OR: branches };
 
     const where: Prisma.TaskWhereInput = { ...scope };
+    // ANDed with the scope, so filtering by someone else can only shrink what
+    // the caller already sees.
+    if (filters.userId) {
+        where.AND = {
+            OR: [
+                { createdById: filters.userId },
+                { assignees: { some: { userId: filters.userId } } },
+            ],
+        };
+    }
     if (filters.status) where.status = filters.status;
     else if (filters.excludeStatus) where.status = { not: filters.excludeStatus };
     if (filters.priority) where.priority = filters.priority;
@@ -114,17 +124,22 @@ export class TasksService {
      * per-tab counts for the tasks page. Backs the sidebar badge, so it stays
      * intentionally cheap — counts, never the rows. Each tab uses the same
      * filters the list is fetched with, so a tab's number matches its rows.
+     * `userId` narrows the tab counts to the page's user filter; the badge
+     * count always stays the caller's unfiltered open total.
      */
-    static async openCount(user: TaskActor) {
+    static async openCount(user: TaskActor, userId?: string) {
         const count = (filters: TaskFilters) =>
-            prisma.task.count({ where: buildTaskScopeWhere(user, filters) });
-        const [all, assigned, created, completed] = await Promise.all([
+            prisma.task.count({ where: buildTaskScopeWhere(user, { ...filters, userId }) });
+        const [all, assigned, created, completed, badge] = await Promise.all([
             count({ excludeStatus: "DONE" }),
             count({ mine: "assigned", excludeStatus: "DONE" }),
             count({ mine: "created", excludeStatus: "DONE" }),
             count({ status: "DONE" }),
+            userId
+                ? prisma.task.count({ where: buildTaskScopeWhere(user, { excludeStatus: "DONE" }) })
+                : null,
         ]);
-        return { count: all, scopes: { all, assigned, created, completed } };
+        return { count: badge ?? all, scopes: { all, assigned, created, completed } };
     }
 
     /** Staff to pick from when assigning. Any authenticated user may read it. */

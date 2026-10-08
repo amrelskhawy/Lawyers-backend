@@ -6,6 +6,12 @@ import type { AuthRequest } from "../../core/middlewares/authMiddleware.js";
 import type { TaskFilters, TaskOwnership } from "./tasks.types.js";
 import type { TaskPriority, TaskStatus } from "@prisma/client";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A malformed id is ignored rather than sent to the database. */
+const readUserId = (query: AuthRequest["query"]) =>
+    typeof query.userId === "string" && UUID.test(query.userId) ? query.userId : undefined;
+
 const readFilters = (query: AuthRequest["query"]): TaskFilters => {
     const pick = <T extends string>(value: unknown, allowed: readonly string[]) =>
         typeof value === "string" && allowed.includes(value) ? (value as T) : undefined;
@@ -16,6 +22,7 @@ const readFilters = (query: AuthRequest["query"]): TaskFilters => {
         excludeStatus: pick<TaskStatus>(query.excludeStatus, ["TODO", "IN_PROGRESS", "DONE"]),
         priority: pick<TaskPriority>(query.priority, ["LOW", "MEDIUM", "HIGH"]),
         caseId: typeof query.caseId === "string" ? query.caseId : undefined,
+        userId: readUserId(query),
     };
 };
 
@@ -30,7 +37,7 @@ export const listAssignableUsers = asyncHandler(async (_req: AuthRequest, res: R
 });
 
 export const getOpenTasksCount = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const data = await TasksService.openCount(req.user);
+    const data = await TasksService.openCount(req.user, readUserId(req.query));
     res.status(200).json(new AppResponse(true, "TASKS_OPEN_COUNT_RETRIEVED_SUCCESS", data));
 });
 
