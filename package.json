@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
-    "build": "tsc && tsc-alias && cp -r src/views dist/views",
+    "build": "tsc && tsc-alias && mkdir -p dist/views && cp -R src/views/. dist/views/",
     "postinstall": "prisma generate && npm run build",
     "db:push": "prisma generate && prisma db push",
     "articles:reindex": "tsx src/scripts/backfillArticleSearchIndex.ts",
