@@ -2,6 +2,7 @@ import { Response } from "express";
 import asyncHandler from "express-async-handler";
 import { AttachmentService } from "./attachments.service.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
+import { parseSendChannel } from "../../core/utils/send-channel.js";
 import { AuthRequest } from "../../core/middlewares/authMiddleware.js";
 
 const service = new AttachmentService();
@@ -25,9 +26,12 @@ export const uploadCaseAttachment = asyncHandler(async (req: AuthRequest, res: R
 
 export const sendCaseAttachment = asyncHandler(async (req: AuthRequest, res: Response) => {
     const { id } = req.params as { id: string };
-    const { message } = (req.body ?? {}) as { message?: string };
-    const data = await service.send(id, req.user, message);
-    res.status(200).json(new AppResponse(true, "ATTACHMENT_SENT", data));
+    const { message, channel } = (req.body ?? {}) as { message?: string; channel?: string };
+    const sendChannel = parseSendChannel(channel);
+    const data = await service.send(id, req.user, message, sendChannel);
+    res.status(200).json(
+        new AppResponse(true, sendChannel === "email" ? "ATTACHMENT_SENT_EMAIL" : "ATTACHMENT_SENT", data),
+    );
 });
 
 export const deleteCaseAttachment = asyncHandler(async (req: AuthRequest, res: Response) => {

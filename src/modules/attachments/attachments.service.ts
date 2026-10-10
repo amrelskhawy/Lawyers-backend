@@ -3,6 +3,8 @@ import { AppResponse } from "../../core/utils/AppResponse.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import { sendWhatsAppFile } from "../../core/services/waapi/waapi.service.js";
+import { sendEmailWithTemplate } from "../../core/utils/email.js";
+import type { SendChannel } from "../../core/utils/send-channel.js";
 import {
     ALLOWED_WA_EXTENSIONS,
     fileExtension,
@@ -28,7 +30,7 @@ async function assertCaseAccess(caseId: string, user: Actor) {
             consultantId: true,
             sessionReceiverId: true,
             isDeleted: true,
-            customer: { select: { fullName: true, phone: true } },
+            customer: { select: { fullName: true, phone: true, email: true } },
         },
     });
     if (!c || c.isDeleted) throw new AppResponse(false, "CASE_NOT_FOUND", null, 404);
@@ -100,21 +102,38 @@ export class AttachmentService {
     }
 
     /**
-     * Send the attachment to the client (customer) via WhatsApp.
-     * An optional `message` is sent as the file caption; when omitted we fall
-     * back to the file name so the message is never empty.
+     * Send the attachment to the client (customer) via WhatsApp or email.
+     * An optional `message` is sent as the caption / email body; when omitted
+     * we fall back to the file name so the message is never empty.
      */
-    async send(id: string, user: Actor, message?: string) {
+    async send(id: string, user: Actor, message?: string, channel: SendChannel = "whatsapp") {
         const att = await prisma.caseAttachment.findUnique({ where: { id } });
         if (!att) throw new AppResponse(false, "ATTACHMENT_NOT_FOUND", null, 404);
         const c = await assertCaseAccess(att.caseId, user);
+
+        const caption = message?.trim() || att.fileName;
+
+        if (channel === "email") {
+            const email = c.customer?.email;
+            if (!email) throw new AppResponse(false, "CUSTOMER_EMAIL_MISSING", null, 400);
+            const content = await driveService.downloadFile(att.driveFileId);
+            await sendEmailWithTemplate(
+                email,
+                `${att.fileName} - شركة سعد البقمي`,
+                "clientDocument",
+                { title: att.fileName, message: caption },
+                [{ filename: att.fileName, content, contentType: att.mimeType }],
+            );
+            return prisma.caseAttachment.update({
+                where: { id },
+                data: { sentAt: new Date() },
+            });
+        }
 
         const phone = c.customer?.phone;
         if (!phone) {
             throw new AppResponse(false, "ATTACHMENT_NO_RECIPIENT", null, 400);
         }
-
-        const caption = message?.trim() || att.fileName;
 
         try {
             // Same pattern as the working report sends: hand WAAPI the public

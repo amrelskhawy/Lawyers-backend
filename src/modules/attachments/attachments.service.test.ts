@@ -16,12 +16,15 @@ const makePublic = vi.fn();
 const uploadBuffer = vi.fn();
 const deleteFile = vi.fn();
 const ensureCustomerFolder = vi.fn();
+const downloadFile = vi.fn();
+const sendEmailWithTemplate = vi.fn();
 
 vi.mock("../../core/db/prisma.js", () => ({ default: prismaMock }));
 vi.mock("../../core/services/waapi/waapi.service.js", () => ({ sendWhatsAppFile }));
 vi.mock("../../core/services/google/drive.js", () => ({
-    driveService: { makePublic, uploadBuffer, deleteFile },
+    driveService: { makePublic, uploadBuffer, deleteFile, downloadFile },
 }));
+vi.mock("../../core/utils/email.js", () => ({ sendEmailWithTemplate }));
 vi.mock("../../core/services/google/customer-folder.js", () => ({ ensureCustomerFolder }));
 
 const { AttachmentService } = await import("./attachments.service.js");
@@ -100,6 +103,45 @@ describe("AttachmentService.send", () => {
             message: "ATTACHMENT_NO_RECIPIENT",
         });
         expect(sendWhatsAppFile).not.toHaveBeenCalled();
+    });
+
+    it("emails the file as an attachment when the channel is email", async () => {
+        prismaMock.caseAttachment.findUnique.mockResolvedValue({
+            id: "a1",
+            caseId: "c1",
+            driveFileId: "drive1",
+            fileName: "doc.pdf",
+            mimeType: "application/pdf",
+        });
+        prismaMock.case.findUnique.mockResolvedValue({
+            ...caseRow,
+            customer: { ...caseRow.customer, email: "sara@example.com" },
+        });
+        const bytes = Buffer.from("pdf");
+        downloadFile.mockResolvedValue(bytes);
+        prismaMock.caseAttachment.update.mockResolvedValue({ id: "a1", sentAt: new Date() });
+
+        await service.send("a1", admin, "تفضل المرفق", "email");
+
+        expect(sendEmailWithTemplate).toHaveBeenCalledWith(
+            "sara@example.com",
+            expect.any(String),
+            "clientDocument",
+            expect.objectContaining({ message: "تفضل المرفق" }),
+            [{ filename: "doc.pdf", content: bytes, contentType: "application/pdf" }],
+        );
+        expect(sendWhatsAppFile).not.toHaveBeenCalled();
+        expect(prismaMock.caseAttachment.update).toHaveBeenCalled();
+    });
+
+    it("rejects an email send when the client has no email on file", async () => {
+        prismaMock.caseAttachment.findUnique.mockResolvedValue({ id: "a1", caseId: "c1" });
+        prismaMock.case.findUnique.mockResolvedValue(caseRow);
+
+        await expect(service.send("a1", admin, undefined, "email")).rejects.toMatchObject({
+            message: "CUSTOMER_EMAIL_MISSING",
+        });
+        expect(sendEmailWithTemplate).not.toHaveBeenCalled();
     });
 });
 

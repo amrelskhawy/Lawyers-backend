@@ -2,6 +2,7 @@ import { Response } from "express";
 import asyncHandler from "express-async-handler";
 import { FieldVisitReportsService } from "./field-visit-reports.service.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
+import { parseSendChannel } from "../../core/utils/send-channel.js";
 import type { AuthRequest } from "../../core/middlewares/authMiddleware.js";
 
 const service = new FieldVisitReportsService();
@@ -53,7 +54,10 @@ export const generateFieldVisitReportPdf = asyncHandler(
 
 export const sendFieldVisitReportToClient = asyncHandler(
     async (req: AuthRequest, res: Response) => {
-        const { data } = await service.sendToClient(req.params.id as string);
+        const { data } = await service.sendToClient(
+            req.params.id as string,
+            parseSendChannel(req.body?.channel),
+        );
         res.status(200).json(new AppResponse(true, "FIELD_VISIT_REPORT_SENT_TO_CLIENT_SUCCESS", data));
     },
 );

@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import { CustomerService } from "./customers.service.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
+import { parseSendChannel } from "../../core/utils/send-channel.js";
 
 const customerService = new CustomerService();
 
@@ -38,8 +39,11 @@ export const sendCustomerDocument = asyncHandler(async (req: Request, res: Respo
     if (!req.file) {
         throw new AppResponse(false, "DOCUMENT_FILE_REQUIRED", null, 400);
     }
-    const result = await customerService.sendDocument(id, req.file, req.body?.caption);
-    res.status(200).json(new AppResponse(true, "DOCUMENT_SENT", result));
+    const channel = parseSendChannel(req.body?.channel);
+    const result = await customerService.sendDocument(id, req.file, req.body?.caption, channel);
+    res.status(200).json(
+        new AppResponse(true, channel === "email" ? "DOCUMENT_SENT_EMAIL" : "DOCUMENT_SENT", result),
+    );
 });
 
 export const deleteMultipleCustomers = asyncHandler(async (req: Request, res: Response) => {

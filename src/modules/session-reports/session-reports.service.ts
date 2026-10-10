@@ -5,6 +5,7 @@ import { driveService } from "../../core/services/google/drive.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import { sendEmailWithTemplate } from "../../core/utils/email.js";
 import { sendWhatsAppFile } from "../../core/services/waapi/waapi.service.js";
+import type { SendChannel } from "../../core/utils/send-channel.js";
 import { renderSessionReportPdf } from "./session-report-pdf.service.js";
 import { parseListQuery, buildMeta, type PageMeta } from "../../core/utils/pagination.js";
 import type { UpdateSessionReportPayload } from "./session-reports.validator.js";
@@ -235,7 +236,7 @@ export class SessionReportsService {
         return { data: updated, regenerated: true };
     }
 
-    async sendToClient(id: string) {
+    async sendToClient(id: string, channel: SendChannel) {
         const r = await prisma.sessionReport.findUnique({
             where: { id },
             include: sessionReportInclude,
@@ -243,8 +244,12 @@ export class SessionReportsService {
         if (!r || r.isDeleted) {
             throw new AppResponse(false, "SESSION_REPORT_NOT_FOUND", null, 404);
         }
-        if (!r.case?.customer?.phone) {
+        const customer = r.case?.customer;
+        if (channel === "whatsapp" && !customer?.phone) {
             throw new AppResponse(false, "CUSTOMER_PHONE_MISSING", null, 400);
+        }
+        if (channel === "email" && !customer?.email) {
+            throw new AppResponse(false, "CUSTOMER_EMAIL_MISSING", null, 400);
         }
 
         let fileId: string;
@@ -275,40 +280,30 @@ export class SessionReportsService {
             regenerated = true;
         }
 
-        let publicUrl = await driveService.makePublic(fileId);
-        // Append filename so WAAPI can detect the file type from the URL
-        publicUrl += `&filename=${fileName}`;
+        if (channel === "whatsapp") {
+            let publicUrl = await driveService.makePublic(fileId);
+            // Append filename so WAAPI can detect the file type from the URL
+            publicUrl += `&filename=${fileName}`;
 
-        const introText = ` السلام عليكم ورحمة الله وبركاته...\n
+            const introText = ` السلام عليكم ورحمة الله وبركاته...\n
 تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا......\n
 ونفيدكم بأنه تم إرفاق تقرير حضور الجلسة ... نرجو منكم الاطلاع عليه ... وتقبلو تحياتنا…`;
 
-        // WhatsApp is required — send the PDF via WhatsApp
-        await sendWhatsAppFile(
-            r.case.customer.phone,
-            publicUrl,
-            introText,
-        );
-
-        // Email is optional — send only if the customer has an email
-        if (r.case.customer.email) {
-            try {
-                await sendEmailWithTemplate(
-                    r.case.customer.email,
-                    "تقرير الجلسة - شركة سعد البقمي",
-                    "sessionReport",
-                    { customerName: r.case.customer.fullName },
-                    [
-                        {
-                            filename: `session-report-${r.id.slice(0, 8)}.pdf`,
-                            content: buffer,
-                            contentType: "application/pdf",
-                        },
-                    ],
-                );
-            } catch (err) {
-                console.error("Email send failed (non-blocking):", err);
-            }
+            await sendWhatsAppFile(customer!.phone, publicUrl, introText);
+        } else {
+            await sendEmailWithTemplate(
+                customer!.email!,
+                "تقرير الجلسة - شركة سعد البقمي",
+                "sessionReport",
+                { customerName: customer!.fullName },
+                [
+                    {
+                        filename: `session-report-${r.id.slice(0, 8)}.pdf`,
+                        content: buffer,
+                        contentType: "application/pdf",
+                    },
+                ],
+            );
         }
 
         const updateData: Prisma.SessionReportUpdateInput = { sentToClientAt: new Date() };

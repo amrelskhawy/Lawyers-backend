@@ -5,6 +5,7 @@ import { driveService } from "../../core/services/google/drive.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import { sendEmailWithTemplate } from "../../core/utils/email.js";
 import { sendWhatsAppFile } from "../../core/services/waapi/waapi.service.js";
+import type { SendChannel } from "../../core/utils/send-channel.js";
 import { renderFieldVisitReportPdf } from "./field-visit-pdf.service.js";
 import type { UpdateFieldVisitReportPayload } from "./field-visit-reports.validator.js";
 
@@ -146,7 +147,7 @@ export class FieldVisitReportsService {
         return { data: updated, regenerated: true };
     }
 
-    async sendToClient(id: string) {
+    async sendToClient(id: string, channel: SendChannel) {
         const r = await prisma.fieldVisitReport.findUnique({
             where: { id },
             include: fieldVisitInclude,
@@ -154,8 +155,12 @@ export class FieldVisitReportsService {
         if (!r || r.isDeleted) {
             throw new AppResponse(false, "FIELD_VISIT_REPORT_NOT_FOUND", null, 404);
         }
-        if (!r.case?.customer?.phone) {
+        const customer = r.case?.customer;
+        if (channel === "whatsapp" && !customer?.phone) {
             throw new AppResponse(false, "CUSTOMER_PHONE_MISSING", null, 400);
+        }
+        if (channel === "email" && !customer?.email) {
+            throw new AppResponse(false, "CUSTOMER_EMAIL_MISSING", null, 400);
         }
 
         let fileId: string;
@@ -184,33 +189,33 @@ export class FieldVisitReportsService {
             regenerated = true;
         }
 
-        let publicUrl = await driveService.makePublic(fileId);
-        publicUrl += `&filename=${fileName}`;
+        if (channel === "whatsapp") {
+            let publicUrl = await driveService.makePublic(fileId);
+            publicUrl += `&filename=${fileName}`;
 
-        const introText = ` السلام عليكم ورحمة الله وبركاته...\n
+            const introText = ` السلام عليكم ورحمة الله وبركاته...\n
 تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا......\n
 ونفيدكم بأنه تم إرفاق تقرير الزيارة الميدانية ... نرجو منكم الاطلاع عليه ... وتقبلو تحياتنا…`;
 
-        await sendWhatsAppFile(r.case.customer.phone, publicUrl, introText);
-
-        if (r.case.customer.email) {
-            try {
-                await sendEmailWithTemplate(
-                    r.case.customer.email,
-                    "تقرير الزيارة الميدانية - شركة سعد البقمي",
-                    "sessionReport",
-                    { customerName: r.case.customer.fullName },
-                    [
-                        {
-                            filename: `field-visit-${r.id.slice(0, 8)}.pdf`,
-                            content: buffer,
-                            contentType: "application/pdf",
-                        },
-                    ],
-                );
-            } catch (err) {
-                console.error("Email send failed (non-blocking):", err);
-            }
+            await sendWhatsAppFile(customer!.phone, publicUrl, introText);
+        } else {
+            await sendEmailWithTemplate(
+                customer!.email!,
+                "تقرير الزيارة الميدانية - شركة سعد البقمي",
+                "clientDocument",
+                {
+                    title: "تقرير الزيارة الميدانية",
+                    customerName: customer!.fullName,
+                    message: "نرفق لكم تقرير الزيارة الميدانية الخاص بقضيتكم بصيغة PDF، نرجو منكم الاطلاع عليه.",
+                },
+                [
+                    {
+                        filename: `field-visit-${r.id.slice(0, 8)}.pdf`,
+                        content: buffer,
+                        contentType: "application/pdf",
+                    },
+                ],
+            );
         }
 
         const updateData: Prisma.FieldVisitReportUpdateInput = { sentToClientAt: new Date() };

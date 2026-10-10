@@ -2,6 +2,7 @@ import { Response } from "express";
 import asyncHandler from "express-async-handler";
 import { SessionReportsService } from "./session-reports.service.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
+import { parseSendChannel } from "../../core/utils/send-channel.js";
 import type { AuthRequest } from "../../core/middlewares/authMiddleware.js";
 
 const reports = new SessionReportsService();
@@ -64,7 +65,10 @@ export const generateSessionReportPdf = asyncHandler(
 
 export const sendSessionReportToClient = asyncHandler(
     async (req: AuthRequest, res: Response) => {
-        const { data } = await reports.sendToClient(req.params.id as string);
+        const { data } = await reports.sendToClient(
+            req.params.id as string,
+            parseSendChannel(req.body?.channel),
+        );
         res.status(200).json(
             new AppResponse(true, "SESSION_REPORT_SENT_TO_CLIENT_SUCCESS", data),
         );

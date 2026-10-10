@@ -4,6 +4,8 @@ import { AppResponse } from "../../core/utils/AppResponse.js";
 import { buildMeta, parseListQuery, PageMeta } from "../../core/utils/pagination.js";
 import { CreateCustomerPayload, UpdateCustomerPayload } from "./customers.validator.js";
 import { sendWhatsAppFile } from "../../core/services/waapi/waapi.service.js";
+import { sendEmailWithTemplate } from "../../core/utils/email.js";
+import type { SendChannel } from "../../core/utils/send-channel.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import {
@@ -148,9 +150,9 @@ export class CustomerService {
 
     /**
      * Send a document (e.g. a signed PDF from the document-signer) to the
-     * customer over WhatsApp, then remove it once it's been delivered.
+     * customer by email (as an attachment) or over WhatsApp.
      *
-     * WAAPI fetches the file from a public URL, so the bytes are uploaded to the
+     * For WhatsApp, WAAPI fetches the file from a public URL, so the bytes are uploaded to the
      * customer's Drive folder (public and reachable by WAAPI), handed to WAAPI,
      * and then deleted — the file only lives on Drive for the duration of the
      * send. On failure the upload is cleaned up too, so nothing is left behind.
@@ -159,13 +161,34 @@ export class CustomerService {
         customerId: string,
         file: { originalname: string; buffer: Buffer; mimetype: string },
         caption?: string,
+        channel: SendChannel = "whatsapp",
     ) {
         const customer = await prisma.customer.findUnique({
             where: { id: customerId },
-            select: { id: true, fullName: true, phone: true, isDeleted: true },
+            select: { id: true, fullName: true, phone: true, email: true, isDeleted: true },
         });
         if (!customer || customer.isDeleted) {
             throw new AppResponse(false, "CUSTOMER_NOT_FOUND", null, 404);
+        }
+
+        if (channel === "email") {
+            // Email carries the file as an attachment — no Drive hop needed.
+            if (!customer.email) {
+                throw new AppResponse(false, "CUSTOMER_EMAIL_MISSING", null, 400);
+            }
+            const fileName = fixFileNameEncoding(file.originalname);
+            await sendEmailWithTemplate(
+                customer.email,
+                `${fileName} - شركة سعد البقمي`,
+                "clientDocument",
+                {
+                    title: fileName,
+                    customerName: customer.fullName,
+                    message: caption?.trim() || "نرفق لكم المستند الموقّع، نرجو منكم الاطلاع عليه.",
+                },
+                [{ filename: fileName, content: file.buffer, contentType: file.mimetype }],
+            );
+            return { customerId: customer.id, email: customer.email };
         }
         if (!customer.phone?.trim()) {
             throw new AppResponse(false, "CUSTOMER_NO_PHONE", null, 400);
