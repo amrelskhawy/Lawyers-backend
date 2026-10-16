@@ -55,4 +55,12 @@ describe("CasesService.list (table) for a lawyer", () => {
         });
         expect(state).toEqual({ completedAt: { not: null } });
     });
+
+    it("shows only the lawyer's open cases with no session date when the unscheduled filter is on", async () => {
+        await cases.list(LAWYER, { query: PAGE, onlyUnscheduled: true });
+
+        const { scoped, state } = listedWhereParts();
+        expect(scoped).toContainEqual({ sessionDate: null });
+        expect(state).toEqual({ completedAt: null });
+    });
 });

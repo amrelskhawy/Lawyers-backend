@@ -125,6 +125,8 @@ export interface CaseListOptions {
     lawyerId?: string;
     /** When true, restrict to cases that have been marked completed (closedAt IS NOT NULL). */
     onlyClosed?: boolean;
+    /** When true, restrict to cases that do not have a next session date yet. */
+    onlyUnscheduled?: boolean;
     /** Split the case list by the real-customer flag: true → Client Cases, false → Customer Meetings. */
     isRealCustomer?: boolean;
     /** Restrict to one customer's cases — used by the fee-contract case picker. */
@@ -190,6 +192,7 @@ export class CasesService {
         if (opts.caseType) and.push({ caseType: opts.caseType });
         if (opts.caseDegree === "UNASSIGNED") and.push({ caseDegree: null });
         else if (opts.caseDegree) and.push({ caseDegree: opts.caseDegree });
+        if (opts.onlyUnscheduled) and.push({ sessionDate: null });
         if (opts.lawyerId) {
             and.push({
                 OR: [
@@ -233,7 +236,10 @@ export class CasesService {
         const listWhere: Prisma.CaseWhereInput = opts.onlyClosed
             ? { AND: [where, { completedAt: { not: null } }] }
             : openWhere;
-        const [total, data, degreeGroups, pendingCount, closedCount] = await Promise.all([
+        const unscheduledWhere: Prisma.CaseWhereInput = {
+            AND: [where, { completedAt: null }, { sessionDate: null }],
+        };
+        const [total, data, degreeGroups, pendingCount, closedCount, unscheduledCount] = await Promise.all([
             prisma.case.count({ where: listWhere }),
             prisma.case.findMany({
                 where: listWhere,
@@ -245,6 +251,7 @@ export class CasesService {
             prisma.case.groupBy({ by: ["caseDegree"], where: openWhere, _count: { _all: true } }),
             this.countPendingForUser(requestingUser, where),
             prisma.case.count({ where: { AND: [where, { completedAt: { not: null } }] } }),
+            prisma.case.count({ where: unscheduledWhere }),
         ]);
 
         const degreeCounts: Record<string, number> = {};
@@ -254,7 +261,7 @@ export class CasesService {
 
         return {
             data,
-            meta: { ...buildMeta(total, q.page, q.limit), degreeCounts, pendingCount, closedCount },
+            meta: { ...buildMeta(total, q.page, q.limit), degreeCounts, pendingCount, closedCount, unscheduledCount },
         };
     }
 
