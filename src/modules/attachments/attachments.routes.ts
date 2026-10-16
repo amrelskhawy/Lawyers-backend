@@ -5,6 +5,9 @@ import {
     uploadCaseAttachment,
     sendCaseAttachment,
     deleteCaseAttachment,
+    createCaseUploadLink,
+    verifyUploadLink,
+    uploadViaLink,
 } from "./attachments.controller.js";
 import { protect, requireRole } from "../../core/middlewares/authMiddleware.js";
 import { logActivity } from "../../core/middlewares/activityLog.middleware.js";
@@ -32,6 +35,13 @@ router.post(
     uploadCaseAttachment,
 );
 router.post(
+    "/case/:caseId/upload-link",
+    protect,
+    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    logActivity("CREATE_UPLOAD_LINK", "Case", (req) => req.params.caseId as string),
+    createCaseUploadLink,
+);
+router.post(
     "/:id/send",
     protect,
     requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
@@ -47,3 +57,10 @@ router.delete(
 );
 
 export default router;
+
+// Public (no-auth) router for the client upload link — mounted separately in v1.
+// Every call re-checks the national ID, like the contract signing flow.
+const publicRouter = express.Router();
+publicRouter.post("/:token/verify", verifyUploadLink);
+publicRouter.post("/:token/upload", upload.single("file"), uploadViaLink);
+export { publicRouter as caseUploadLinkPublicRouter };

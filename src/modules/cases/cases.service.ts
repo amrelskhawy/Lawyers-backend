@@ -687,12 +687,9 @@ export class CasesService {
      * auto reminders against the new date. Lawyers may only do this for cases
      * they've accepted; staff may always.
      */
-    async setSessionDate(
-        caseId: string,
-        payload: SetSessionDatePayload,
-        userId: string,
-        userRole: string,
-    ) {
+    /** Loads a case whose session date the caller may manage: it must exist,
+     *  not be completed, and (for LAWYER/CONSULTANT) be an accepted assignment. */
+    private async getSessionEditableCase(caseId: string, userId: string, userRole: string) {
         const existing = await prisma.case.findUnique({ where: { id: caseId } });
         if (!existing || existing.isDeleted) {
             throw new AppResponse(false, "CASE_NOT_FOUND", null, 404);
@@ -709,6 +706,27 @@ export class CasesService {
                 throw new AppResponse(false, "CASE_ASSIGNMENT_NOT_ACCEPTED", null, 403);
             }
         }
+        return existing;
+    }
+
+    /** The handler reports that the court has not assigned a next-session date
+     *  yet. Nothing is stored on the case — the route's activity-log entry is
+     *  the record. Only valid while the case has no session date. */
+    async reportNoSessionDate(caseId: string, userId: string, userRole: string) {
+        const existing = await this.getSessionEditableCase(caseId, userId, userRole);
+        if (existing.sessionDate) {
+            throw new AppResponse(false, "CASE_HAS_SESSION_DATE", null, 400);
+        }
+        return prisma.case.findUnique({ where: { id: caseId }, include: caseInclude });
+    }
+
+    async setSessionDate(
+        caseId: string,
+        payload: SetSessionDatePayload,
+        userId: string,
+        userRole: string,
+    ) {
+        await this.getSessionEditableCase(caseId, userId, userRole);
 
         // Clearing the session date (both fields null) — wipe it and cancel the
         // still-pending auto reminders that were scheduled against it.

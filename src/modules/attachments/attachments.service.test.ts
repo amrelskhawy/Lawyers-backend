@@ -10,6 +10,8 @@ const prismaMock = {
         findMany: vi.fn(),
     },
     case: { findUnique: vi.fn() },
+    caseUploadLink: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+    lawyerFeesContract: { findFirst: vi.fn() },
 };
 const sendWhatsAppFile = vi.fn();
 const makePublic = vi.fn();
@@ -229,5 +231,90 @@ describe("AttachmentService.upload", () => {
             ),
         ).rejects.toMatchObject({ message: "ATTACHMENT_UNSUPPORTED_TYPE" });
         expect(uploadBuffer).not.toHaveBeenCalled();
+    });
+});
+
+describe("AttachmentService client upload link", () => {
+    const future = () => new Date(Date.now() + 60_000);
+    const linkRow = (over: Record<string, unknown> = {}) => ({
+        id: "l1",
+        token: "tok",
+        caseId: "c1",
+        clientIdNumber: "1012345678",
+        expiresAt: future(),
+        failedAttempts: 0,
+        case: { id: "c1", customerId: "cust1", isDeleted: false, customer: { fullName: "Sara" } },
+        ...over,
+    });
+    const file = { originalname: "id.pdf", buffer: Buffer.from("x"), mimetype: "application/pdf", size: 1 };
+
+    it("refuses to create a link when the client has no national ID on a contract", async () => {
+        prismaMock.case.findUnique.mockResolvedValue(caseRow);
+        prismaMock.caseUploadLink.findFirst.mockResolvedValue(null);
+        prismaMock.lawyerFeesContract.findFirst.mockResolvedValue(null);
+
+        await expect(service.createUploadLink("c1", admin)).rejects.toMatchObject({
+            message: "CLIENT_ID_NUMBER_REQUIRED_FOR_UPLOAD_LINK",
+        });
+        expect(prismaMock.caseUploadLink.create).not.toHaveBeenCalled();
+    });
+
+    it("snapshots the contract's national ID onto a new link", async () => {
+        prismaMock.case.findUnique.mockResolvedValue(caseRow);
+        prismaMock.caseUploadLink.findFirst.mockResolvedValue(null);
+        prismaMock.lawyerFeesContract.findFirst.mockResolvedValue({ clientIdNumber: " 1012345678 " });
+        prismaMock.caseUploadLink.create.mockImplementation(async ({ data }: any) => data);
+
+        const res = await service.createUploadLink("c1", admin);
+
+        expect(prismaMock.caseUploadLink.create).toHaveBeenCalledWith({
+            data: expect.objectContaining({ caseId: "c1", clientIdNumber: "1012345678", createdById: "u1" }),
+        });
+        expect(res.url).toMatch(/\/upload-files\/[0-9a-f]{64}$/);
+    });
+
+    it("counts a wrong national ID toward the lockout and rejects", async () => {
+        prismaMock.caseUploadLink.findUnique.mockResolvedValue(linkRow());
+
+        await expect(service.uploadViaLink("tok", "999", file)).rejects.toMatchObject({
+            message: "IDENTITY_MISMATCH",
+        });
+        expect(prismaMock.caseUploadLink.update).toHaveBeenCalledWith({
+            where: { id: "l1" },
+            data: { failedAttempts: { increment: 1 } },
+        });
+        expect(uploadBuffer).not.toHaveBeenCalled();
+    });
+
+    it("rejects a locked link even with the right national ID", async () => {
+        prismaMock.caseUploadLink.findUnique.mockResolvedValue(linkRow({ failedAttempts: 5 }));
+
+        await expect(service.verifyUploadLink("tok", "1012345678")).rejects.toMatchObject({
+            message: "UPLOAD_LINK_LOCKED",
+        });
+    });
+
+    it("rejects an expired link", async () => {
+        prismaMock.caseUploadLink.findUnique.mockResolvedValue(linkRow({ expiresAt: new Date(Date.now() - 1) }));
+
+        await expect(service.verifyUploadLink("tok", "1012345678")).rejects.toMatchObject({
+            message: "UPLOAD_LINK_EXPIRED",
+        });
+    });
+
+    it("stores the client's file in their folder with no staff uploader", async () => {
+        prismaMock.caseUploadLink.findUnique.mockResolvedValue(linkRow());
+        ensureCustomerFolder.mockResolvedValue("folder1");
+        uploadBuffer.mockResolvedValue({ id: "drive9" });
+        makePublic.mockResolvedValue("https://drive/9");
+        prismaMock.caseAttachment.create.mockResolvedValue({ id: "a9", fileName: "id.pdf", createdAt: new Date() });
+
+        const res = await service.uploadViaLink("tok", " 1012345678 ", file);
+
+        expect(ensureCustomerFolder).toHaveBeenCalledWith("cust1");
+        expect(prismaMock.caseAttachment.create).toHaveBeenCalledWith({
+            data: expect.objectContaining({ caseId: "c1", driveFileId: "drive9", uploadedById: null }),
+        });
+        expect(res).toEqual({ id: "a9", fileName: "id.pdf", createdAt: expect.any(Date) });
     });
 });

@@ -65,6 +65,7 @@ model User {
 
   completedCases      Case[]           @relation("CaseCompleter")
   uploadedAttachments CaseAttachment[] @relation("AttachmentUploader")
+  createdUploadLinks  CaseUploadLink[]
 
   createdTasks  Task[]         @relation("TaskCreator")
   assignedTasks TaskAssignee[]
@@ -493,6 +494,7 @@ model Case {
   lawyerFeesContracts LawyerFeesContract[]
   reminders           Reminder[]
   attachments         CaseAttachment[]
+  uploadLinks         CaseUploadLink[]
   tasks               Task[]
 
   @@index([customerId])
@@ -529,14 +531,36 @@ model CaseAttachment {
   driveFileId String
   url         String // public link used for WhatsApp send + download
 
-  uploadedById String
-  uploadedBy   User   @relation("AttachmentUploader", fields: [uploadedById], references: [id])
+  // Null when the client uploaded it themselves through a CaseUploadLink.
+  uploadedById String?
+  uploadedBy   User?   @relation("AttachmentUploader", fields: [uploadedById], references: [id])
 
   sentAt    DateTime?
   createdAt DateTime  @default(now())
 
   @@index([caseId])
   @@index([uploadedById])
+}
+
+// Public link letting the client upload files into their own Drive folder.
+// Guarded by the client's national ID (snapshotted from their fees contract),
+// like the contract signing link; locks after too many wrong IDs.
+model CaseUploadLink {
+  id     String @id @default(uuid())
+  token  String @unique
+  caseId String
+  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  clientIdNumber String
+  expiresAt      DateTime
+  failedAttempts Int      @default(0)
+
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([caseId])
+  @@index([createdById])
 }
 
 model SessionReport {
@@ -765,7 +789,7 @@ model BroadcastDelivery {
   status         BroadcastDeliveryStatus @default(PENDING)
   messageId      String?
   providerStatus String?
-  failureReason String?
+  failureReason  String?
   createdAt      DateTime                @default(now())
   updatedAt      DateTime                @updatedAt
 
@@ -890,16 +914,16 @@ model Article {
   /// "ar" or "en" — detected from the body on write. Drives `og:locale`,
   /// `inLanguage` and the `lang`/`dir` of the reader page, so an Arabic article
   /// is not served to Google as English.
-  language        String   @default("ar")
+  language String @default("ar")
 
   /// Normalised copy of the title, excerpt, keywords and body used only for
   /// matching. Arabic is written with optional diacritics and interchangeable
   /// letter forms, so searching the display columns directly misses the
   /// majority of real queries — see normalizeArabic().
-  searchText      String   @default("")
+  searchText String @default("")
 
   category    ArticleCategory @default(ARTICLE)
-  status      ArticleStatus @default(DRAFT)
+  status      ArticleStatus   @default(DRAFT)
   /// Set the first time the article goes PUBLISHED; kept afterwards so the
   /// public list keeps a stable order across edits.
   publishedAt DateTime?

@@ -1,4 +1,4 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import { AttachmentService } from "./attachments.service.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
@@ -38,4 +38,27 @@ export const deleteCaseAttachment = asyncHandler(async (req: AuthRequest, res: R
     const { id } = req.params as { id: string };
     const data = await service.remove(id, req.user);
     res.status(200).json(new AppResponse(true, "ATTACHMENT_DELETED", data));
+});
+
+export const createCaseUploadLink = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const { caseId } = req.params as { caseId: string };
+    const data = await service.createUploadLink(caseId, req.user);
+    res.status(200).json(new AppResponse(true, "UPLOAD_LINK_CREATED", data));
+});
+
+// --- Public (client) upload link ---------------------------------------------
+
+export const verifyUploadLink = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.verifyUploadLink(req.params.token as string, req.body?.idNumber);
+    res.status(200).json(new AppResponse(true, "IDENTITY_VERIFIED", data));
+});
+
+export const uploadViaLink = asyncHandler(async (req: Request, res: Response) => {
+    const file = (req as Request & { file?: Express.Multer.File }).file;
+    if (!file) {
+        res.status(400).json(new AppResponse(false, "ATTACHMENT_FILE_REQUIRED", null, 400));
+        return;
+    }
+    const data = await service.uploadViaLink(req.params.token as string, req.body?.idNumber, file);
+    res.status(201).json(new AppResponse(true, "ATTACHMENT_UPLOADED", data));
 });

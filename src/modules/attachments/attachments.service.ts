@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { driveService } from "../../core/services/google/drive.js";
@@ -15,6 +16,11 @@ import type { Role } from "@prisma/client";
 type Actor = { id: string; role: Role };
 
 const STAFF: Role[] = ["ADMIN", "MODERATOR"];
+
+type UploadedFile = { originalname: string; buffer: Buffer; mimetype: string; size: number };
+
+const UPLOAD_LINK_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const UPLOAD_LINK_MAX_FAILED_ATTEMPTS = 5;
 
 /**
  * Throw 404/403 unless the case exists and the actor may manage its files.
@@ -49,6 +55,11 @@ async function assertCaseAccess(caseId: string, user: Actor) {
     return c;
 }
 
+function buildUploadUrl(token: string): string {
+    const base = (process.env.FRONTEND_URL || "").replace(/\/+$/, "");
+    return `${base}/upload-files/${token}`;
+}
+
 export class AttachmentService {
     async listByCase(caseId: string, user: Actor) {
         await assertCaseAccess(caseId, user);
@@ -59,13 +70,19 @@ export class AttachmentService {
     }
 
     /** Upload a device file into the customer's Drive folder and record it. */
-    async upload(
-        caseId: string,
-        file: { originalname: string; buffer: Buffer; mimetype: string; size: number },
-        user: Actor,
-    ) {
+    async upload(caseId: string, file: UploadedFile, user: Actor) {
         const c = await assertCaseAccess(caseId, user);
+        return this.storeFile(caseId, c.customerId, file, user.id);
+    }
 
+    /** Push the file to the customer's Drive folder and record it on the case.
+     *  `uploadedById` is null when the client uploaded through a public link. */
+    private async storeFile(
+        caseId: string,
+        customerId: string,
+        file: UploadedFile,
+        uploadedById: string | null,
+    ) {
         const fileName = fixFileNameEncoding(file.originalname);
         if (!ALLOWED_WA_EXTENSIONS.includes(fileExtension(fileName))) {
             throw new AppResponse(
@@ -76,7 +93,7 @@ export class AttachmentService {
             );
         }
 
-        const folderId = await ensureCustomerFolder(c.customerId);
+        const folderId = await ensureCustomerFolder(customerId);
         const uploaded = await driveService.uploadBuffer(
             fileName,
             file.buffer,
@@ -96,9 +113,98 @@ export class AttachmentService {
                 sizeBytes: file.size,
                 driveFileId: uploaded.id,
                 url: url ?? uploaded.webViewLink ?? "",
-                uploadedById: user.id,
+                uploadedById,
             },
         });
+    }
+
+    // --- Client upload link (public, national-ID protected) -----------------
+
+    /**
+     * Link for the client to upload files into their own folder. Reuses the
+     * case's latest still-valid link so a link already shared keeps working;
+     * otherwise issues a new one. The client's national ID is taken from their
+     * lawyer-fees contract — without one the link can't be protected.
+     */
+    async createUploadLink(caseId: string, user: Actor) {
+        const c = await assertCaseAccess(caseId, user);
+
+        const existing = await prisma.caseUploadLink.findFirst({
+            where: {
+                caseId,
+                expiresAt: { gt: new Date() },
+                failedAttempts: { lt: UPLOAD_LINK_MAX_FAILED_ATTEMPTS },
+            },
+            orderBy: { createdAt: "desc" },
+        });
+        if (existing) {
+            return { url: buildUploadUrl(existing.token), expiresAt: existing.expiresAt };
+        }
+
+        const contract = await prisma.lawyerFeesContract.findFirst({
+            where: {
+                isDeleted: false,
+                clientIdNumber: { not: "" },
+                OR: [{ caseId }, { customerId: c.customerId }],
+            },
+            orderBy: { createdAt: "desc" },
+            select: { clientIdNumber: true },
+        });
+        const clientIdNumber = contract?.clientIdNumber?.trim();
+        if (!clientIdNumber) {
+            throw new AppResponse(false, "CLIENT_ID_NUMBER_REQUIRED_FOR_UPLOAD_LINK", null, 400);
+        }
+
+        const link = await prisma.caseUploadLink.create({
+            data: {
+                token: crypto.randomBytes(32).toString("hex"),
+                caseId,
+                clientIdNumber,
+                expiresAt: new Date(Date.now() + UPLOAD_LINK_TTL_MS),
+                createdById: user.id,
+            },
+        });
+        return { url: buildUploadUrl(link.token), expiresAt: link.expiresAt };
+    }
+
+    /** Resolve a public upload link and check the national ID the client typed.
+     *  Wrong IDs count toward a lockout so the ID can't be brute-forced. */
+    private async loadVerifiedUploadLink(token: string, idNumber: string) {
+        const link = await prisma.caseUploadLink.findUnique({
+            where: { token },
+            include: {
+                case: { select: { id: true, customerId: true, isDeleted: true, customer: { select: { fullName: true } } } },
+            },
+        });
+        if (!link || link.case.isDeleted) {
+            throw new AppResponse(false, "UPLOAD_LINK_INVALID", null, 404);
+        }
+        if (link.expiresAt < new Date()) {
+            throw new AppResponse(false, "UPLOAD_LINK_EXPIRED", null, 410);
+        }
+        if (link.failedAttempts >= UPLOAD_LINK_MAX_FAILED_ATTEMPTS) {
+            throw new AppResponse(false, "UPLOAD_LINK_LOCKED", null, 429);
+        }
+        if (link.clientIdNumber !== String(idNumber ?? "").trim()) {
+            await prisma.caseUploadLink.update({
+                where: { id: link.id },
+                data: { failedAttempts: { increment: 1 } },
+            });
+            throw new AppResponse(false, "IDENTITY_MISMATCH", null, 401);
+        }
+        return link;
+    }
+
+    async verifyUploadLink(token: string, idNumber: string) {
+        const link = await this.loadVerifiedUploadLink(token, idNumber);
+        return { clientName: link.case.customer?.fullName ?? null, expiresAt: link.expiresAt };
+    }
+
+    async uploadViaLink(token: string, idNumber: string, file: UploadedFile) {
+        const link = await this.loadVerifiedUploadLink(token, idNumber);
+        const att = await this.storeFile(link.caseId, link.case.customerId, file, null);
+        // The client only learns what they sent — not the Drive id or link.
+        return { id: att.id, fileName: att.fileName, createdAt: att.createdAt };
     }
 
     /**

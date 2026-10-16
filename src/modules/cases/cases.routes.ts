@@ -14,6 +14,7 @@ import {
     unassignCase,
     setCaseStandIn,
     setCaseSessionDate,
+    reportCaseNoSessionDate,
     setCaseCompletion,
     setCaseDegree,
     setCaseCourtInfo,
@@ -146,6 +147,15 @@ router.patch(
     validateSetSessionDate,
     logActivity("SET_SESSION_DATE", "Case"),
     setCaseSessionDate,
+);
+
+// Report "no session date assigned yet" — logged only, nothing stored
+router.post(
+    "/:id/session/none",
+    protect,
+    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    logActivity("NO_SESSION_DATE", "Case"),
+    reportCaseNoSessionDate,
 );
 
 // Set the litigation degree (درجة التقاضي) — from the reminders dialog

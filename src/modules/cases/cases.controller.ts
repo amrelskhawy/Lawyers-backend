@@ -152,6 +152,11 @@ export const setCaseSessionDate = asyncHandler(async (req: AuthRequest, res: Res
     res.status(200).json(new AppResponse(true, "CASE_SESSION_DATE_SET_SUCCESS", data));
 });
 
+export const reportCaseNoSessionDate = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const data = await cases.reportNoSessionDate(req.params.id as string, req.user.id, req.user.role);
+    res.status(200).json(new AppResponse(true, "CASE_NO_SESSION_DATE_REPORTED", data));
+});
+
 export const setCaseCompletion = asyncHandler(async (req: AuthRequest, res: Response) => {
     const data = await cases.setCompletion(
         req.params.id as string,
