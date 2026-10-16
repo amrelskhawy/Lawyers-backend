@@ -10,6 +10,13 @@ import { renderSessionReportPdf } from "./session-report-pdf.service.js";
 import { parseListQuery, buildMeta, type PageMeta } from "../../core/utils/pagination.js";
 import type { UpdateSessionReportPayload } from "./session-reports.validator.js";
 
+// Same wording for WhatsApp caption and email body.
+const INTRO_TEXT = `السلام عليكم ورحمة الله وبركاته...
+
+تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا......
+
+ونفيدكم بأنه تم إرفاق تقرير حضور الجلسة ... نرجو منكم الاطلاع عليه ... وتقبلو تحياتنا…`;
+
 const sessionReportInclude = {
     case: {
         include: {
@@ -285,17 +292,14 @@ export class SessionReportsService {
             // Append filename so WAAPI can detect the file type from the URL
             publicUrl += `&filename=${fileName}`;
 
-            const introText = ` السلام عليكم ورحمة الله وبركاته...\n
-تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا......\n
-ونفيدكم بأنه تم إرفاق تقرير حضور الجلسة ... نرجو منكم الاطلاع عليه ... وتقبلو تحياتنا…`;
 
-            await sendWhatsAppFile(customer!.phone, publicUrl, introText);
+            await sendWhatsAppFile(customer!.phone, publicUrl, INTRO_TEXT);
         } else {
             await sendEmailWithTemplate(
                 customer!.email!,
                 "تقرير الجلسة - شركة سعد البقمي",
-                "sessionReport",
-                { customerName: customer!.fullName },
+                "clientDocument",
+                { title: "تقرير الجلسة", message: INTRO_TEXT },
                 [
                     {
                         filename: `session-report-${r.id.slice(0, 8)}.pdf`,

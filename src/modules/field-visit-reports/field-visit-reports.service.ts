@@ -9,6 +9,13 @@ import type { SendChannel } from "../../core/utils/send-channel.js";
 import { renderFieldVisitReportPdf } from "./field-visit-pdf.service.js";
 import type { UpdateFieldVisitReportPayload } from "./field-visit-reports.validator.js";
 
+// Same wording for WhatsApp caption and email body.
+const INTRO_TEXT = `السلام عليكم ورحمة الله وبركاته...
+
+تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا......
+
+ونفيدكم بأنه تم إرفاق تقرير الزيارة الميدانية ... نرجو منكم الاطلاع عليه ... وتقبلو تحياتنا…`;
+
 const fieldVisitInclude = {
     case: {
         include: {
@@ -193,21 +200,14 @@ export class FieldVisitReportsService {
             let publicUrl = await driveService.makePublic(fileId);
             publicUrl += `&filename=${fileName}`;
 
-            const introText = ` السلام عليكم ورحمة الله وبركاته...\n
-تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا......\n
-ونفيدكم بأنه تم إرفاق تقرير الزيارة الميدانية ... نرجو منكم الاطلاع عليه ... وتقبلو تحياتنا…`;
 
-            await sendWhatsAppFile(customer!.phone, publicUrl, introText);
+            await sendWhatsAppFile(customer!.phone, publicUrl, INTRO_TEXT);
         } else {
             await sendEmailWithTemplate(
                 customer!.email!,
                 "تقرير الزيارة الميدانية - شركة سعد البقمي",
                 "clientDocument",
-                {
-                    title: "تقرير الزيارة الميدانية",
-                    customerName: customer!.fullName,
-                    message: "نرفق لكم تقرير الزيارة الميدانية الخاص بقضيتكم بصيغة PDF، نرجو منكم الاطلاع عليه.",
-                },
+                { title: "تقرير الزيارة الميدانية", message: INTRO_TEXT },
                 [
                     {
                         filename: `field-visit-${r.id.slice(0, 8)}.pdf`,
