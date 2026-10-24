@@ -42,13 +42,13 @@ export function computeNextReminderState(
 const STAFF: Role[] = ["ADMIN", "MODERATOR"];
 
 /**
- * CUSTOM reminder recipients by creator role:
+ * Manually created reminder recipients by creator role — never the client:
  *   LAWYER     → lawyer only
  *   CONSULTANT → consultant only
  *   ADMIN      → admin + case lawyer + case consultant
  *   MODERATOR  → assigned lawyer (fallback)
  */
-function resolveCustomRecipients(
+function resolveManualRecipients(
     createdBy: { role: Role; phone: string | null },
     caseRow: {
         preferredLawyer?: { phone: string | null } | null;
@@ -136,24 +136,13 @@ export class ReminderService {
         if (!c.courtName || !c.caseNumber) {
             throw new AppResponse(false, "REMINDER_CASE_INFO_REQUIRED", null, 400);
         }
-        // CUSTOM reminders stand alone and need no session to anchor to; every
-        // other type is scheduled relative to the case session.
-        if (payload.type !== "CUSTOM" && !c.sessionDate) {
-            throw new AppResponse(false, "REMINDER_SESSION_DATE_REQUIRED", null, 400);
-        }
+        // Manual reminders stand alone: they need no session date and are not
+        // capped to before it — only the auto-scheduled session ones are.
         // Resolve the entered Hijri date + time into the Gregorian instant the
         // cron fires off — the same conversion used for the case session date.
         const scheduledAt = hijriToGregorian(payload.hijriDate, payload.time);
         if (scheduledAt.getTime() <= Date.now()) {
             throw new AppResponse(false, "REMINDER_SCHEDULE_IN_PAST", null, 400);
-        }
-        // Only session-anchored reminders are capped to before the session.
-        if (
-            payload.type !== "CUSTOM" &&
-            c.sessionDate &&
-            scheduledAt.getTime() >= c.sessionDate.getTime()
-        ) {
-            throw new AppResponse(false, "REMINDER_AFTER_SESSION", null, 400);
         }
         return prisma.reminder.create({
             data: {
@@ -191,7 +180,12 @@ export class ReminderService {
         const data: Record<string, unknown> = { ...rest };
         if (hijriDate && time) {
             const scheduledAt = hijriToGregorian(hijriDate, time);
-            if (c.sessionDate && scheduledAt.getTime() >= c.sessionDate.getTime()) {
+            // Only auto-scheduled session reminders are capped to before the session.
+            if (
+                existing.autoScheduled &&
+                c.sessionDate &&
+                scheduledAt.getTime() >= c.sessionDate.getTime()
+            ) {
                 throw new AppResponse(false, "REMINDER_AFTER_SESSION", null, 400);
             }
             data.scheduledAt = scheduledAt;
@@ -386,9 +380,11 @@ export class ReminderService {
         });
 
         for (const r of due) {
-            const sessionDate = r.case.sessionDate;
+            // Only auto-scheduled reminders are tied to the session; manual ones
+            // fire on their own date whether or not a session is set.
+            const sessionDate = r.autoScheduled ? r.case.sessionDate : null;
             // No session cap reference, or session already passed → finalize as SENT (don't send).
-            if (r.type !== "CUSTOM" && (!sessionDate || now.getTime() >= sessionDate.getTime())) {
+            if (r.autoScheduled && (!sessionDate || now.getTime() >= sessionDate.getTime())) {
                 await prisma.reminder.update({ where: { id: r.id }, data: { status: "SENT" } });
                 continue;
             }
@@ -403,9 +399,11 @@ export class ReminderService {
                 content: r.content,
             });
 
+            // Manual reminders go to the lawyer/consultant only; the client is
+            // messaged solely by the auto-scheduled session reminders.
             const targets: { phone: string; message: string }[] =
-                r.type === "CUSTOM"
-                    ? resolveCustomRecipients(r.createdBy, r.case).map((phone) => ({ phone, message: lawyer }))
+                !r.autoScheduled
+                    ? resolveManualRecipients(r.createdBy, r.case).map((phone) => ({ phone, message: lawyer }))
                     : [
                         ...(r.case.preferredLawyer?.phone ?? r.case.sessionReceiver?.phone
                             ? [
@@ -457,7 +455,7 @@ export class ReminderService {
 
             const next = computeNextReminderState(
                 { repeat: r.repeat, repeatEveryHours: r.repeatEveryHours, scheduledAt: r.scheduledAt },
-                r.type === "CUSTOM" ? null : sessionDate,
+                sessionDate,
                 now,
                 r.type,
             );

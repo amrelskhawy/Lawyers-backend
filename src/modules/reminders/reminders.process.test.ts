@@ -14,10 +14,15 @@ const service = new ReminderService();
 const now = new Date("2026-07-01T09:00:00.000Z");
 const sessionDate = new Date("2026-07-10T09:00:00.000Z");
 
-function dueReminder(type: string, createdBy = { role: "LAWYER", phone: "966500000002" }) {
+function dueReminder(
+    type: string,
+    createdBy = { role: "LAWYER", phone: "966500000002" },
+    autoScheduled = false,
+) {
     return {
         id: "r1",
         type,
+        autoScheduled,
         content: "hello",
         repeat: false,
         repeatEveryHours: null,
@@ -68,8 +73,21 @@ describe("processDueReminders recipients", () => {
         expect(calledNumbers).not.toContain("966500000002");
     });
 
-    it("non-CUSTOM reminders go to both lawyer and customer", async () => {
-        prismaMock.reminder.findMany.mockResolvedValue([dueReminder("URGENT_SESSION_SOON")]);
+    it("manual session-type reminders go to the lawyer only, even with no session date", async () => {
+        const r = dueReminder("SESSION_DETAILS_REVIEW");
+        r.case.sessionDate = null as any;
+        prismaMock.reminder.findMany.mockResolvedValue([r]);
+
+        await service.processDueReminders(now);
+
+        expect(sendWhatsAppMessage).toHaveBeenCalledTimes(1);
+        expect(sendWhatsAppMessage).toHaveBeenCalledWith("966500000002", expect.any(String));
+    });
+
+    it("auto-scheduled session reminders go to both lawyer and customer", async () => {
+        prismaMock.reminder.findMany.mockResolvedValue([
+            dueReminder("URGENT_SESSION_SOON", undefined, true),
+        ]);
 
         await service.processDueReminders(now);
 
