@@ -5,11 +5,10 @@ import { AppResponse } from "../../core/utils/AppResponse.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { sendWhatsAppMessage } from "../../core/services/waapi/waapi.service.js";
 import { sendEmailWithTemplate } from "../../core/utils/email.js";
+import { PUBLIC_LINK_TTL_HOURS, PUBLIC_LINK_TTL_MS } from "../../core/constants/public-links.js";
 import { renderLawyerFeesContractPdf } from "./lawyer-fees-pdf.service.js";
 import type { UpdateLawyerFeesContractPayload } from "./lawyer-fees-contracts.validator.js";
 import { parseListQuery, buildMeta, type PageMeta } from "../../core/utils/pagination.js";
-
-const SIGNING_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 const contractInclude = {
     customer: {
@@ -316,7 +315,7 @@ export class LawyerFeesContractsService {
         }
 
         const token = crypto.randomBytes(32).toString("hex");
-        const expiresAt = new Date(Date.now() + SIGNING_TOKEN_TTL_MS);
+        const expiresAt = new Date(Date.now() + PUBLIC_LINK_TTL_MS);
 
         await prisma.lawyerFeesContract.update({
             where: { id },
@@ -397,7 +396,7 @@ export class LawyerFeesContractsService {
 ${greeting}،
 
 تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا.
-نرجو منكم توقيع عقد أتعاب المحاماة عبر الرابط التالي خلال 30 دقيقة:
+نرجو منكم توقيع عقد أتعاب المحاماة عبر الرابط التالي خلال ${PUBLIC_LINK_TTL_HOURS} ساعة:
 
 ${link.url}
 
@@ -420,7 +419,7 @@ ${link.url}
             email,
             "توقيع عقد أتعاب المحاماة - شركة سعد البقمي",
             "contractSigningLink",
-            { greeting: this.signingGreeting(c.clientName), link: link.url },
+            { greeting: this.signingGreeting(c.clientName), link: link.url, ttlHours: PUBLIC_LINK_TTL_HOURS },
         );
         return { url: link.url, expiresAt: link.expiresAt, sentTo: email };
     }

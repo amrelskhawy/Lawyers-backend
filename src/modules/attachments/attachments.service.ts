@@ -5,6 +5,7 @@ import { driveService } from "../../core/services/google/drive.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import { sendWhatsAppFile } from "../../core/services/waapi/waapi.service.js";
 import { sendEmailWithTemplate } from "../../core/utils/email.js";
+import { PUBLIC_LINK_TTL_MS } from "../../core/constants/public-links.js";
 import type { SendChannel } from "../../core/utils/send-channel.js";
 import {
     ALLOWED_WA_EXTENSIONS,
@@ -19,7 +20,6 @@ const STAFF: Role[] = ["ADMIN", "MODERATOR"];
 
 type UploadedFile = { originalname: string; buffer: Buffer; mimetype: string; size: number };
 
-const UPLOAD_LINK_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const UPLOAD_LINK_MAX_FAILED_ATTEMPTS = 5;
 
 /**
@@ -160,7 +160,7 @@ export class AttachmentService {
                 token: crypto.randomBytes(32).toString("hex"),
                 caseId,
                 clientIdNumber,
-                expiresAt: new Date(Date.now() + UPLOAD_LINK_TTL_MS),
+                expiresAt: new Date(Date.now() + PUBLIC_LINK_TTL_MS),
                 createdById: user.id,
             },
         });
