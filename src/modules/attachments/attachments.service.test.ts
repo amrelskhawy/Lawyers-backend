@@ -226,7 +226,7 @@ describe("AttachmentService.upload", () => {
         await expect(
             service.upload(
                 "c1",
-                { originalname: "archive.zip", buffer: Buffer.from("x"), mimetype: "application/zip", size: 1 },
+                { originalname: "setup.exe", buffer: Buffer.from("x"), mimetype: "application/x-msdownload", size: 1 },
                 admin,
             ),
         ).rejects.toMatchObject({ message: "ATTACHMENT_UNSUPPORTED_TYPE" });

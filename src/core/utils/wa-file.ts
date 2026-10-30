@@ -15,6 +15,21 @@ export const ALLOWED_WA_EXTENSIONS = [
     "xlsx",
     "csv",
     "txt",
+    // Voice notes / audio
+    "mp3",
+    "ogg",
+    "opus",
+    "m4a",
+    "aac",
+    "amr",
+    "wav",
+    // Video
+    "mp4",
+    "3gp",
+    "mov",
+    // Archives (sent as documents)
+    "zip",
+    "rar",
 ];
 
 export function fileExtension(name: string): string {

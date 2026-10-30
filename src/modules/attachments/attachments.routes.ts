@@ -15,7 +15,7 @@ import { logActivity } from "../../core/middlewares/activityLog.middleware.js";
 // Device uploads are held in memory then streamed to Drive — no disk writes.
 const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 15 * 1024 * 1024 }, // 15 MB
+    limits: { fileSize: 50 * 1024 * 1024 }, // 50 MB — room for videos and archives
 });
 
 const router = express.Router();
