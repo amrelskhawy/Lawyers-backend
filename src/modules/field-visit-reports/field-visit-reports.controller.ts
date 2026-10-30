@@ -23,8 +23,14 @@ export const getFieldVisitReport = asyncHandler(
 
 export const createFieldVisitReport = asyncHandler(
     async (req: AuthRequest, res: Response) => {
-        const data = await service.create(req.body.caseId, req.user.id);
-        res.status(201).json(new AppResponse(true, "FIELD_VISIT_REPORT_CREATED_SUCCESS", data));
+        const { data, created } = await service.create(req.body.caseId, req.user.id);
+        res.status(created ? 201 : 200).json(
+            new AppResponse(
+                true,
+                created ? "FIELD_VISIT_REPORT_CREATED_SUCCESS" : "FIELD_VISIT_REPORT_RETRIEVED_SUCCESS",
+                data,
+            ),
+        );
     },
 );
 

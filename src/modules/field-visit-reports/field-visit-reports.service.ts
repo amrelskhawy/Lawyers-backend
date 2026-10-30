@@ -47,14 +47,30 @@ export class FieldVisitReportsService {
         return r;
     }
 
+    /**
+     * A case has a single field visit report: return the existing one if
+     * present, otherwise create it. `created` tells the caller which happened.
+     * The advisory lock serialises concurrent calls for the same case so a
+     * double click can't create two reports.
+     */
     async create(caseId: string, createdById: string) {
         const c = await prisma.case.findUnique({ where: { id: caseId } });
         if (!c || c.isDeleted) {
             throw new AppResponse(false, "CASE_NOT_FOUND", null, 404);
         }
-        return prisma.fieldVisitReport.create({
-            data: { caseId, createdById },
-            include: fieldVisitInclude,
+        return prisma.$transaction(async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`field-visit:${caseId}`}))`;
+            const existing = await tx.fieldVisitReport.findFirst({
+                where: { caseId, isDeleted: false },
+                include: fieldVisitInclude,
+                orderBy: { createdAt: "desc" },
+            });
+            if (existing) return { data: existing, created: false };
+            const data = await tx.fieldVisitReport.create({
+                data: { caseId, createdById, agencyNumber: c.agencyNumber ?? null },
+                include: fieldVisitInclude,
+            });
+            return { data, created: true };
         });
     }
 
