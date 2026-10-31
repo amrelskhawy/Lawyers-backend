@@ -8,7 +8,7 @@ import { sendEmailWithTemplate } from "../../core/utils/email.js";
 import { PUBLIC_LINK_TTL_MS } from "../../core/constants/public-links.js";
 import type { SendChannel } from "../../core/utils/send-channel.js";
 import {
-    ALLOWED_WA_EXTENSIONS,
+    ALLOWED_CASE_ATTACHMENT_EXTENSIONS,
     fileExtension,
     fixFileNameEncoding,
 } from "../../core/utils/wa-file.js";
@@ -84,11 +84,11 @@ export class AttachmentService {
         uploadedById: string | null,
     ) {
         const fileName = fixFileNameEncoding(file.originalname);
-        if (!ALLOWED_WA_EXTENSIONS.includes(fileExtension(fileName))) {
+        if (!ALLOWED_CASE_ATTACHMENT_EXTENSIONS.includes(fileExtension(fileName))) {
             throw new AppResponse(
                 false,
                 "ATTACHMENT_UNSUPPORTED_TYPE",
-                { allowed: ALLOWED_WA_EXTENSIONS },
+                { allowed: ALLOWED_CASE_ATTACHMENT_EXTENSIONS },
                 400,
             );
         }

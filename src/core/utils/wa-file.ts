@@ -17,6 +17,25 @@ export const ALLOWED_WA_EXTENSIONS = [
     "txt",
 ];
 
+// Case attachments may be stored in Drive even when a particular delivery
+// channel cannot send them. Keep this separate from ALLOWED_WA_EXTENSIONS,
+// which is also used to validate direct WhatsApp sends.
+export const ALLOWED_CASE_ATTACHMENT_EXTENSIONS = [
+    ...ALLOWED_WA_EXTENSIONS,
+    "mp3",
+    "ogg",
+    "opus",
+    "m4a",
+    "aac",
+    "amr",
+    "wav",
+    "mp4",
+    "3gp",
+    "mov",
+    "zip",
+    "rar",
+];
+
 export function fileExtension(name: string): string {
     const dot = name.lastIndexOf(".");
     return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";

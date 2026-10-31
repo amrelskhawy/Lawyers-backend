@@ -220,13 +220,42 @@ describe("AttachmentService.upload", () => {
         );
     });
 
-    it("rejects a file type WhatsApp cannot send (no Drive upload)", async () => {
+    it.each([
+        "voice.mp3",
+        "voice.ogg",
+        "voice.opus",
+        "recording.m4a",
+        "recording.aac",
+        "recording.amr",
+        "recording.wav",
+        "video.mp4",
+        "video.3gp",
+        "video.mov",
+        "archive.zip",
+        "archive.rar",
+    ])("accepts supported case attachment type %s", async (originalname) => {
+        prismaMock.case.findUnique.mockResolvedValue(caseRow);
+        ensureCustomerFolder.mockResolvedValue("folder1");
+        uploadBuffer.mockResolvedValue({ id: "drive1", webViewLink: "https://view" });
+        makePublic.mockResolvedValue("https://public");
+        prismaMock.caseAttachment.create.mockResolvedValue({ id: "a1" });
+
+        await service.upload(
+            "c1",
+            { originalname, buffer: Buffer.from("x"), mimetype: "application/octet-stream", size: 1 },
+            admin,
+        );
+
+        expect(uploadBuffer).toHaveBeenCalled();
+    });
+
+    it("rejects an unsupported attachment type before Drive upload", async () => {
         prismaMock.case.findUnique.mockResolvedValue(caseRow);
 
         await expect(
             service.upload(
                 "c1",
-                { originalname: "archive.zip", buffer: Buffer.from("x"), mimetype: "application/zip", size: 1 },
+                { originalname: "program.exe", buffer: Buffer.from("x"), mimetype: "application/octet-stream", size: 1 },
                 admin,
             ),
         ).rejects.toMatchObject({ message: "ATTACHMENT_UNSUPPORTED_TYPE" });
