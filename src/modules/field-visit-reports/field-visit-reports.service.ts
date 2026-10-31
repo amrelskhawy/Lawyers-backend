@@ -53,13 +53,6 @@ export class FieldVisitReportsService {
             throw new AppResponse(false, "CASE_NOT_FOUND", null, 404);
         }
 
-        const existing = await prisma.fieldVisitReport.findFirst({
-            where: { caseId, isDeleted: false },
-            include: fieldVisitInclude,
-            orderBy: { createdAt: "desc" },
-        });
-        if (existing) return existing;
-
         return prisma.fieldVisitReport.create({
             data: { caseId, createdById },
             include: fieldVisitInclude,
