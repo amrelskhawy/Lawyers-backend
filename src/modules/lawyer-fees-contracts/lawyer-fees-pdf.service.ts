@@ -85,6 +85,18 @@ function formatDate(d: Date | null | undefined): string {
     return `${d.getFullYear()}/${month}/${day}`;
 }
 
+/**
+ * Calendar dates (e.g. contractDate) are stored at UTC midnight for the day the
+ * user picked, so read them back in UTC — otherwise a server running in a
+ * negative-offset timezone would print the previous day.
+ */
+function formatCalendarDate(d: Date | null | undefined): string {
+    if (!d) return "";
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+    return `${d.getUTCFullYear()}/${month}/${day}`;
+}
+
 function formatAmount(v: any): string {
     if (v === null || v === undefined || v === "") return "";
     const n = Number(v);
@@ -100,7 +112,7 @@ export function buildLawyerFeesContractContext(c: LawyerFeesContract) {
 
         contract_number: c.contractNumber ?? "",
         contract_day: c.contractDay ?? "",
-        contract_date: formatDate(c.contractDate),
+        contract_date: formatCalendarDate(c.contractDate),
         hijri_date: c.hijriDate ?? "",
 
         client_name: c.clientName ?? "",

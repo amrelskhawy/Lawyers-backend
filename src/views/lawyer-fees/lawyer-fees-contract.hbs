@@ -66,7 +66,7 @@
       position: absolute;
       color: #1A113A;
       font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.2;
       display: flex;
       align-items: center;
@@ -172,6 +172,7 @@
       width: 47%;
       height: 2.1%;
       font-size: 1.8cqw;
+      font-weight: 700;
       display: block;
       overflow: hidden;
       white-space: nowrap;
@@ -240,6 +241,50 @@
       overflow: hidden;
     }
 
+    /* Rich-text (Quill) content — mirrors the frontend preview so the PDF wraps
+       and indents the edited terms exactly like the live preview / signing page. */
+    .f-page2-body,
+    .p3-body {
+      overflow-wrap: break-word;
+    }
+
+    .f-page2-body p,
+    .p3-body p {
+      margin: 0;
+      min-height: 1em;
+      overflow-wrap: break-word;
+    }
+
+    .f-page2-body ol,
+    .f-page2-body ul,
+    .p3-body ol,
+    .p3-body ul {
+      margin: 0;
+      padding-inline-start: 1.5em;
+      padding-inline-end: 0;
+    }
+
+    .f-page2-body li,
+    .p3-body li {
+      margin: 0;
+      overflow-wrap: break-word;
+    }
+
+    .f-page2-body strong,
+    .p3-body strong {
+      font-weight: 700;
+    }
+
+    .f-page2-body em,
+    .p3-body em {
+      font-style: italic;
+    }
+
+    .f-page2-body u,
+    .p3-body u {
+      text-decoration: underline;
+    }
+
     .p3-sig-section {
       position: absolute;
       bottom: 2%;
@@ -258,6 +303,7 @@
       flex-direction: column;
       align-items: center;
       width: 36%;
+      overflow: hidden;
     }
 
     .p3-sig-title {

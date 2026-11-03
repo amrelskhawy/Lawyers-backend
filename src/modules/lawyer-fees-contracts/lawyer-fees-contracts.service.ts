@@ -468,6 +468,12 @@ ${link.url}
             otherFees: c.otherFees,
             currency: c.currency,
 
+            // The edited contract terms (pages 2 & 3). Without these the signing page
+            // falls back to the default text, so the client would sign wording that
+            // differs from what the office wrote and from the generated PDF.
+            page2Content: c.page2Content,
+            page3Content: c.page3Content,
+
             firstPartySignature: c.firstPartySignature,
             secondPartySignature: c.secondPartySignature,
             secondPartySignedAt: c.secondPartySignedAt,
