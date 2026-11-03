@@ -471,6 +471,8 @@ ${link.url}
             secondInstallment:     c.secondInstallment,
             otherFees: c.otherFees,
             currency: c.currency,
+            page2Content: c.page2Content,
+            page3Content: c.page3Content,
 
             firstPartySignature: c.firstPartySignature,
             secondPartySignature: c.secondPartySignature,
