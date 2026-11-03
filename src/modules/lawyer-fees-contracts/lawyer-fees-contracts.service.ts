@@ -442,10 +442,14 @@ ${link.url}
     }
 
     async verifyTokenAndIdentity(token: string, idNumber: string) {
-        const c = await this.loadByValidToken(token);
-        if (!c.clientIdNumber || c.clientIdNumber.trim() !== idNumber.trim()) {
+        const c0 = await this.loadByValidToken(token);
+        if (!c0.clientIdNumber || c0.clientIdNumber.trim() !== idNumber.trim()) {
             throw new AppResponse(false, "IDENTITY_MISMATCH", null, 401);
         }
+        // The "open full PDF" link next to the live preview must reflect the same
+        // data the preview is rendering — regenerate it if the contract was edited
+        // (e.g. fees changed) since the last time a PDF was generated.
+        const { data: c } = await this.generateAndUploadPdf(c0.id);
         // Return enough fields to render the live 3-page visual preview on the signing page
         return {
             id: c.id,
