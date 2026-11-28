@@ -1,4 +1,5 @@
 import express from "express";
+import multer from "multer";
 import {
     listLawyerFeesContracts,
     listLawyerFeesContractsByCase,
@@ -31,6 +32,10 @@ import {
 } from "./lawyer-fees-contracts.validator.js";
 
 const router = express.Router();
+const paymentAttachments = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 15 * 1024 * 1024, files: 10 },
+});
 
 router.get("/",                        protect, requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"), listLawyerFeesContracts);
 router.get("/by-case/:caseId",         protect, requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"), listLawyerFeesContractsByCase);
@@ -40,7 +45,7 @@ router.get("/:id",                     protect, requireRole("ADMIN", "MODERATOR"
 // ── Collections against a contract — money handling is staff-only ─────────────
 router.get("/by-case/:caseId/payments", protect, requireRole("ADMIN", "MODERATOR"), listCaseContractPayments);
 router.get("/:id/payments",             protect, requireRole("ADMIN", "MODERATOR"), listContractPayments);
-router.post("/:id/payments",            protect, requireRole("ADMIN", "MODERATOR"), validateCreateContractPayment, logActivity("CREATE", "ContractPayment"), createContractPayment);
+router.post("/:id/payments",            protect, requireRole("ADMIN", "MODERATOR"), paymentAttachments.array("attachments", 10), validateCreateContractPayment, logActivity("CREATE", "ContractPayment"), createContractPayment);
 router.patch("/:id/payments/:paymentId", protect, requireRole("ADMIN", "MODERATOR"), validateUpdateContractPayment, logActivity("UPDATE", "ContractPayment"), updateContractPayment);
 router.delete("/:id/payments/:paymentId", protect, requireRole("ADMIN"), logActivity("DELETE", "ContractPayment"), deleteContractPayment);
 

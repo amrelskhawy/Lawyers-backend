@@ -17,7 +17,8 @@ export const listCaseContractPayments = asyncHandler(async (req: AuthRequest, re
 });
 
 export const createContractPayment = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const data = await service.create(req.params.id as string, req.body, req.user.id);
+    const files = (req as AuthRequest & { files?: Express.Multer.File[] }).files ?? [];
+    const data = await service.create(req.params.id as string, req.body, req.user.id, files);
     res.status(201).json(new AppResponse(true, "CONTRACT_PAYMENT_CREATED_SUCCESS", data));
 });
 

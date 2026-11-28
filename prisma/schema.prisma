@@ -720,6 +720,8 @@ model ContractPayment {
   recordedById String
   recordedBy   User   @relation("ContractPaymentRecorder", fields: [recordedById], references: [id])
 
+  attachments ContractPaymentAttachment[]
+
   isDeleted Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -727,6 +729,26 @@ model ContractPayment {
   @@index([contractId])
   @@index([paidAt])
   @@index([recordedById])
+}
+
+/// Evidence or supporting documents submitted with a contract payment. Files
+/// live in the owning customer's Drive folder; this row keeps them visible on
+/// the payment that they document.
+model ContractPaymentAttachment {
+  id String @id @default(uuid())
+
+  paymentId String
+  payment   ContractPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  driveFileId String
+  url         String
+
+  createdAt DateTime @default(now())
+
+  @@index([paymentId])
 }
 
 enum PaymentStatus {

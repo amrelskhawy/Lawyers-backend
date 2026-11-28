@@ -2,6 +2,13 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { round2, sumAmounts, toAmount } from "../../core/utils/money.js";
+import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
+import { driveService } from "../../core/services/google/drive.js";
+import {
+    ALLOWED_CASE_ATTACHMENT_EXTENSIONS,
+    fileExtension,
+    fixFileNameEncoding,
+} from "../../core/utils/wa-file.js";
 import type {
     CreateContractPaymentPayload,
     UpdateContractPaymentPayload,
@@ -9,6 +16,7 @@ import type {
 
 const paymentInclude = {
     recordedBy: { select: { id: true, name: true } },
+    attachments: { orderBy: { createdAt: "asc" } },
 } satisfies Prisma.ContractPaymentInclude;
 
 type PaymentRow = Prisma.ContractPaymentGetPayload<{ include: typeof paymentInclude }>;
@@ -27,12 +35,21 @@ export interface ContractPaymentsSummary {
     payments: ReturnType<typeof serialize>[];
 }
 
+type UploadedFile = { originalname: string; buffer: Buffer; mimetype: string; size: number };
+
 export class ContractPaymentsService {
     /** Load the contract that owns the payments, or 404. */
     private async requireContract(contractId: string) {
         const contract = await prisma.lawyerFeesContract.findUnique({
             where: { id: contractId },
-            select: { id: true, totalFees: true, isDeleted: true, currency: true },
+            select: {
+                id: true,
+                customerId: true,
+                case: { select: { customerId: true } },
+                totalFees: true,
+                isDeleted: true,
+                currency: true,
+            },
         });
         if (!contract || contract.isDeleted) {
             throw new AppResponse(false, "LAWYER_FEES_CONTRACT_NOT_FOUND", null, 404);
@@ -94,10 +111,23 @@ export class ContractPaymentsService {
         }
     }
 
-    async create(contractId: string, payload: CreateContractPaymentPayload, recordedById: string) {
+    async create(
+        contractId: string,
+        payload: CreateContractPaymentPayload,
+        recordedById: string,
+        files: UploadedFile[] = [],
+    ) {
         const contract = await this.requireContract(contractId);
         const amount = toAmount(payload.amount);
         await this.assertWithinTotal(contractId, toAmount(contract.totalFees), amount);
+
+        // Some older contracts were created from a case without also copying
+        // its customerId onto the contract. The case still owns the same
+        // customer folder, so use it as a backward-compatible fallback.
+        const attachments = await this.uploadAttachments(
+            contract.customerId ?? contract.case?.customerId ?? null,
+            files,
+        );
 
         await prisma.contractPayment.create({
             data: {
@@ -106,10 +136,46 @@ export class ContractPaymentsService {
                 paidAt: new Date(payload.paidAt),
                 note: payload.note ?? null,
                 recordedById,
+                attachments: attachments.length ? { create: attachments } : undefined,
             },
         });
 
         return this.listForContract(contractId);
+    }
+
+    /** Store receipt files in the customer's existing Drive folder. */
+    private async uploadAttachments(customerId: string | null, files: UploadedFile[]) {
+        if (!files.length) return [];
+        if (!customerId) {
+            throw new AppResponse(false, "CONTRACT_CUSTOMER_REQUIRED_FOR_PAYMENT_ATTACHMENTS", null, 400);
+        }
+
+        const prepared = files.map((file) => {
+            const fileName = fixFileNameEncoding(file.originalname);
+            if (!ALLOWED_CASE_ATTACHMENT_EXTENSIONS.includes(fileExtension(fileName))) {
+                throw new AppResponse(
+                    false,
+                    "ATTACHMENT_UNSUPPORTED_TYPE",
+                    { allowed: ALLOWED_CASE_ATTACHMENT_EXTENSIONS },
+                    400,
+                );
+            }
+            return { file, fileName };
+        });
+
+        const folderId = await ensureCustomerFolder(customerId);
+        return Promise.all(prepared.map(async ({ file, fileName }) => {
+            const uploaded = await driveService.uploadBuffer(fileName, file.buffer, folderId, file.mimetype);
+            if (!uploaded.id) throw new AppResponse(false, "DRIVE_UPLOAD_FAILED", null, 500);
+            const url = await driveService.makePublic(uploaded.id);
+            return {
+                fileName,
+                mimeType: file.mimetype,
+                sizeBytes: file.size,
+                driveFileId: uploaded.id,
+                url: url ?? uploaded.webViewLink ?? "",
+            };
+        }));
     }
 
     async update(contractId: string, paymentId: string, payload: UpdateContractPaymentPayload) {
