@@ -26,6 +26,21 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
         statusCode = 401;
         message = 'AUTH_INVALID_TOKEN';
     }
+    // Client aborted / truncated multipart upload (flaky network, proxy timeout) — not a server fault
+    else if (
+        err.message === 'Unexpected end of form' ||
+        err.message === 'Multipart: Boundary not found' ||
+        err.message === 'Malformed part header' ||
+        err.code === 'ECONNRESET' ||
+        err.code === 'ECONNABORTED'
+    ) {
+        statusCode = 400;
+        message = 'UPLOAD_INTERRUPTED';
+    }
+    else if (err.name === 'MulterError') {
+        statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+        message = err.code === 'LIMIT_FILE_SIZE' ? 'FILE_TOO_LARGE' : 'UPLOAD_INVALID';
+    }
     // Generic Error handling
     else if (statusCode === 500) {
         message = "SERVER_ERROR";
