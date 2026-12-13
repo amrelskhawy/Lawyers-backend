@@ -1,0 +1,1 @@
+ALTER TABLE "Holiday" ADD COLUMN "blocksBookings" BOOLEAN NOT NULL DEFAULT true;

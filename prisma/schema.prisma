@@ -74,6 +74,7 @@ model User {
   updatedArticles Article[] @relation("ArticleUpdater")
 
   reviewedFeedbacks Feedback[] @relation("FeedbackReviewer")
+  caseFollowUps CaseFollowUp[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -147,6 +148,7 @@ model Holiday {
   endTime   String? // Optional: "HH:mm"
   name      String
   isFullDay Boolean  @default(false)
+  blocksBookings Boolean @default(true)
 
   createdById String?
   createdBy   User?   @relation("HolidayCreator", fields: [createdById], references: [id])
@@ -315,6 +317,8 @@ model Customer {
   email     String?
   phone     String
   location  String?
+  nationalId  String?
+  nationality String?
   isDeleted Boolean @default(false)
 
   caseReportsFolderId String?
@@ -496,6 +500,7 @@ model Case {
   attachments         CaseAttachment[]
   uploadLinks         CaseUploadLink[]
   tasks               Task[]
+  followUps           CaseFollowUp[]
 
   @@index([customerId])
   @@index([createdById])
@@ -537,9 +542,28 @@ model CaseAttachment {
 
   sentAt    DateTime?
   createdAt DateTime  @default(now())
+  followUps CaseFollowUp[]
 
   @@index([caseId])
   @@index([uploadedById])
+}
+
+/// A saved manual follow-up report, distinct from scheduled reminders and court sessions.
+model CaseFollowUp {
+  id String @id @default(uuid())
+  caseId String
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  content String
+  attachmentId String?
+  attachment CaseAttachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id])
+  isDeleted Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([caseId, createdAt])
+  @@index([createdById])
 }
 
 // Public link letting the client upload files into their own Drive folder.
