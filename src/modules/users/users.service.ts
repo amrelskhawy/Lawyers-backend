@@ -186,6 +186,7 @@ export class UsersService {
         roleParam?: string,
     ): Promise<{ data: unknown[]; meta: PageMeta | null }> {
         const q = parseListQuery(query);
+        const orderField = q.sortBy && ['nameAr', 'nameEn', 'name', 'email', 'phone', 'role', 'createdAt', 'lastLoginAt'].includes(q.sortBy) ? q.sortBy : 'createdAt';
 
         const role = roleParam ?? (typeof query.role === "string" ? query.role : undefined);
 
@@ -211,7 +212,7 @@ export class UsersService {
             const users = await prisma.user.findMany({
                 where,
                 select: USER_SELECT,
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ [orderField]: q.sortOrder }, { id: "asc" }],
                 skip: q.skip,
                 take: q.take,
             });

@@ -5,7 +5,7 @@ import { buildMeta, parseListQuery } from "../../core/utils/pagination.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureArticleImagesFolder } from "../../core/services/google/article-images-folder.js";
 import { ensureArticleVideosFolder } from "../../core/services/google/article-videos-folder.js";
-import { htmlToText, sanitizeArticleHtml } from "../../core/utils/html-sanitize.js";
+import { sanitizeArticleHtml } from "../../core/utils/html-sanitize.js";
 import type { CreateArticlePayload, UpdateArticlePayload } from "./articles.validator.js";
 import {
     Actor,
@@ -17,7 +17,6 @@ import {
     deriveExcerpt,
     deriveMetaDescription,
     detectLanguage,
-    EXCERPT_LENGTH,
     localeFor,
     normalizeArabic,
     PUBLIC_SELECT,
@@ -66,7 +65,7 @@ export class ArticlesService {
             where.searchText = { contains: normalizeArabic(q.search) };
         }
 
-        const orderBy: Prisma.ArticleOrderByWithRelationInput = q.sortBy
+        const orderBy: Prisma.ArticleOrderByWithRelationInput = q.sortBy && ["title", "slug", "status", "createdAt", "publishedAt"].includes(q.sortBy)
             ? { [q.sortBy]: q.sortOrder }
             : { createdAt: "desc" };
 

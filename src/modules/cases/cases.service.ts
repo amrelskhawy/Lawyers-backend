@@ -134,6 +134,27 @@ export interface CaseListOptions {
 }
 
 export class CasesService {
+    /** Bounded dashboard queries reuse the same role scope as every case list. */
+    async overview(requestingUser: RequestingUser, todayStart: Date, tomorrowStart: Date, weekEnd: Date) {
+        const scope = this.buildListWhere(requestingUser, {});
+        const open = { AND: [scope, { completedAt: null }] };
+        const select = {
+            id: true, caseType: true, otherCaseType: true, caseNumber: true, courtName: true,
+            sessionDate: true, sessionTime: true, sessionHijriDate: true,
+            customer: { select: { fullName: true } },
+        } satisfies Prisma.CaseSelect;
+        const [activeCases, todaySessions, weekSessions, sessions, prospects] = await Promise.all([
+            prisma.case.count({ where: { AND: [open, { isRealCustomer: true }] } }),
+            prisma.case.count({ where: { AND: [open, { sessionDate: { gte: todayStart, lt: tomorrowStart } }] } }),
+            prisma.case.count({ where: { AND: [open, { sessionDate: { gte: todayStart, lt: weekEnd } }] } }),
+            prisma.case.findMany({ where: { AND: [open, { sessionDate: { gte: todayStart } }] },
+                select, orderBy: [{ sessionDate: 'asc' }, { id: 'asc' }], take: 30 }),
+            prisma.case.findMany({ where: { AND: [open, { isRealCustomer: false }] },
+                select, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 3 }),
+        ]);
+        return { activeCases, todaySessions, weekSessions, sessions, prospects };
+    }
+
     /**
      * Build the Prisma `where` for a case list, combining role scoping, the
      * calendar month window, free-text search and the column filters. Uses an
@@ -232,6 +253,7 @@ export class CasesService {
         // open cases by default (matching the always open-only degree card counts);
         // the "closed" toggle switches it to closed cases only.
         const q = parseListQuery(opts.query ?? {}, { defaultLimit: 10 });
+        const orderField = q.sortBy && ['caseType', 'caseDegree', 'caseDate', 'caseNumber', 'sessionDate', 'createdAt'].includes(q.sortBy) ? q.sortBy : 'createdAt';
         const openWhere: Prisma.CaseWhereInput = { AND: [where, { completedAt: null }] };
         const listWhere: Prisma.CaseWhereInput = opts.onlyClosed
             ? { AND: [where, { completedAt: { not: null } }] }
@@ -244,7 +266,7 @@ export class CasesService {
             prisma.case.findMany({
                 where: listWhere,
                 include: caseInclude,
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ [orderField]: q.sortOrder }, { id: "asc" }],
                 skip: q.skip,
                 take: q.take,
             }),

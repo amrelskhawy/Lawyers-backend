@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import {
     listCustomers,
+    listCustomerLocations,
     getCustomer,
     createCustomer,
     updateCustomer,
@@ -24,6 +25,7 @@ const upload = multer({
 const router = express.Router();
 
 router.get("/", protect, listCustomers);
+router.get("/locations", protect, listCustomerLocations);
 router.get("/:id", protect, requireRole("ADMIN", "MODERATOR", "RECEPTIONIST"), getCustomer);
 router.post("/", protect, requireRole("ADMIN", "MODERATOR", "RECEPTIONIST"), validateCreateCustomer, logActivity("CREATE", "Customer"), createCustomer);
 router.put("/:id", protect, requireRole("ADMIN", "MODERATOR", "RECEPTIONIST"), validateUpdateCustomer, logActivity("UPDATE", "Customer"), updateCustomer);

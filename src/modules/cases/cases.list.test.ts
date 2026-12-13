@@ -64,3 +64,30 @@ describe("CasesService.list (table) for a lawyer", () => {
         expect(state).toEqual({ completedAt: null });
     });
 });
+
+describe('CasesService.overview', () => {
+    const start = new Date('2026-12-11T21:00:00Z');
+    const tomorrow = new Date('2026-12-12T21:00:00Z');
+    const week = new Date('2026-12-18T21:00:00Z');
+
+    it.each(['LAWYER', 'CONSULTANT'])('scopes every query to %s assignments and limits previews', async role => {
+        await cases.overview({ id: 'staff-id', role }, start, tomorrow, week);
+        for (const [query] of [...prismaMock.case.findMany.mock.calls, ...prismaMock.case.count.mock.calls]) {
+            expect(query.where.AND[0].AND[0].AND).toContainEqual({ isDeleted: false });
+            expect(query.where.AND[0].AND[0].AND).toContainEqual({ OR: [
+                { preferredLawyerId: 'staff-id' }, { consultantId: 'staff-id' },
+                { tempLawyerId: 'staff-id' }, { tempConsultantId: 'staff-id' },
+            ] });
+            expect(query.where.AND[0].AND[1]).toEqual({ completedAt: null });
+        }
+        expect(prismaMock.case.findMany.mock.calls.map(([query]) => query.take)).toEqual([30, 3]);
+        expect(prismaMock.case.findMany.mock.calls[0][0].select.customer).toEqual({ select: { fullName: true } });
+    });
+
+    it('counts a complete Saudi day independently of the bounded session preview', async () => {
+        prismaMock.case.count.mockResolvedValueOnce(50).mockResolvedValueOnce(40).mockResolvedValueOnce(200);
+        const result = await cases.overview({ id: 'admin', role: 'ADMIN' }, start, tomorrow, week);
+        expect(result).toMatchObject({ activeCases: 50, todaySessions: 40, weekSessions: 200 });
+        expect(prismaMock.case.count.mock.calls[1][0].where.AND[1]).toEqual({ sessionDate: { gte: start, lt: tomorrow } });
+    });
+});

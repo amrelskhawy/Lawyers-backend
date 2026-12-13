@@ -11,13 +11,34 @@ router.get(
     protect,
     requireRole("ADMIN"),
     asyncHandler(async (req, res) => {
-        const { resource, userId, action, page = "1", limit = "50" } = req.query as Record<string, string>;
+        const { resource, userId, action, from, to, search, page = "1", limit = "50" } = req.query as Record<string, string>;
         const skip = (parseInt(page) - 1) * parseInt(limit);
 
         const where: Record<string, any> = {};
-        if (resource) where.resource = resource;
+        // `resource` may be a comma-separated list (the timeline's type tabs group several resources).
+        if (resource) {
+            const resources = resource.split(",").map((r) => r.trim()).filter(Boolean);
+            where.resource = resources.length > 1 ? { in: resources } : resources[0];
+        }
         if (userId) where.userId = userId;
         if (action) where.action = action;
+        // Inclusive YYYY-MM-DD day range in Riyadh time (+03:00).
+        const day = /^\d{4}-\d{2}-\d{2}$/;
+        if ((from && day.test(from)) || (to && day.test(to))) {
+            where.createdAt = {};
+            if (from && day.test(from)) where.createdAt.gte = new Date(`${from}T00:00:00+03:00`);
+            if (to && day.test(to)) where.createdAt.lt = new Date(new Date(`${to}T00:00:00+03:00`).getTime() + 86_400_000);
+        }
+        // Free text: who did it, or the subject recorded in the log details.
+        const q = search?.trim();
+        if (q) {
+            where.OR = [
+                { user: { name: { contains: q, mode: "insensitive" } } },
+                ...["customer", "name", "title", "service", "lawyer"].map((key) => ({
+                    details: { path: [key], string_contains: q },
+                })),
+            ];
+        }
 
         const [logs, total] = await Promise.all([
             prisma.activityLog.findMany({

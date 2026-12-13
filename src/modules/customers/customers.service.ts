@@ -48,27 +48,54 @@ export class CustomerService {
               ]
             : [];
 
-        const where: Prisma.CustomerWhereInput = {
-            AND: [{ isDeleted: false }, ...search],
-        };
+        // Optional list filters: exact city, and an inclusive created-at day range (YYYY-MM-DD, Riyadh days).
+        const filters: Prisma.CustomerWhereInput[] = [];
+        if (typeof query.location === "string" && query.location) filters.push({ location: query.location });
+        const created: Prisma.DateTimeFilter = {};
+        if (typeof query.createdFrom === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.createdFrom)) {
+            created.gte = new Date(`${query.createdFrom}T00:00:00+03:00`);
+        }
+        if (typeof query.createdTo === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.createdTo)) {
+            created.lt = new Date(new Date(`${query.createdTo}T00:00:00+03:00`).getTime() + 86400000);
+        }
+        if (created.gte || created.lt) filters.push({ createdAt: created });
 
-        const orderBy = q.sortBy
+        const where: Prisma.CustomerWhereInput = {
+            AND: [{ isDeleted: false }, ...search, ...filters],
+        };
+        const include = { _count: { select: {
+            cases: { where: { isDeleted: false } }, bookings: true,
+            lawyerFeesContracts: { where: { isDeleted: false } },
+        } } } as const;
+
+        const orderBy = q.sortBy && ['fullName', 'email', 'phone', 'location', 'createdAt', 'updatedAt'].includes(q.sortBy)
             ? { [q.sortBy]: q.sortOrder }
             : { createdAt: "desc" as const };
 
         const isPaginated = query.page !== undefined || query.limit !== undefined;
 
         if (!isPaginated) {
-            const data = await prisma.customer.findMany({ where, orderBy });
+            const data = await prisma.customer.findMany({ where, orderBy, include });
             return { data, meta: null };
         }
 
         const [total, data] = await Promise.all([
             prisma.customer.count({ where }),
-            prisma.customer.findMany({ where, orderBy, skip: q.skip, take: q.take }),
+            prisma.customer.findMany({ where, orderBy, include, skip: q.skip, take: q.take }),
         ]);
 
         return { data, meta: buildMeta(total, q.page, q.limit) };
+    }
+
+    /** Distinct, non-empty customer cities — options for the list's city filter. */
+    async listLocations(): Promise<string[]> {
+        const rows = await prisma.customer.findMany({
+            where: { isDeleted: false, location: { not: null } },
+            distinct: ["location"],
+            select: { location: true },
+            orderBy: { location: "asc" },
+        });
+        return rows.map(r => r.location!.trim()).filter(Boolean);
     }
 
     async getCustomerById(id: string) {
@@ -90,6 +117,8 @@ export class CustomerService {
                 email: payload.email,
                 phone: payload.phone,
                 location: payload.location,
+                nationalId: payload.nationalId,
+                nationality: payload.nationality,
             },
         });
 

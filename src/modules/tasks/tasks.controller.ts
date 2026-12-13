@@ -27,6 +27,11 @@ const readFilters = (query: AuthRequest["query"]): TaskFilters => {
 };
 
 export const listTasks = asyncHandler(async (req: AuthRequest, res: Response) => {
+    if (req.query.page !== undefined || req.query.limit !== undefined) {
+        const result = await TasksService.listPage(req.user, readFilters(req.query), req.query);
+        res.status(200).json(new AppResponse(true, 'TASKS_RETRIEVED_SUCCESS', result.data, 200, result.meta));
+        return;
+    }
     const data = await TasksService.list(req.user, readFilters(req.query));
     res.status(200).json(new AppResponse(true, "TASKS_RETRIEVED_SUCCESS", data));
 });

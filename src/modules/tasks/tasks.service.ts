@@ -1,6 +1,7 @@
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import type { Prisma, Role } from "@prisma/client";
+import { parseListQuery, buildMeta } from '../../core/utils/pagination.js';
 import type {
     CreateTaskPayload,
     TaskFilters,
@@ -101,6 +102,22 @@ const toDate = (value: string | null | undefined) => (value ? new Date(value) : 
 type TaskActor = { id: string; role: Role };
 
 export class TasksService {
+    static async listPage(user: TaskActor, filters: TaskFilters, query: Record<string, unknown>) {
+        const page = parseListQuery(query);
+        const scope = buildTaskScopeWhere(user, filters);
+        const contains = { contains: page.search, mode: 'insensitive' as const };
+        const where: Prisma.TaskWhereInput = { AND: [scope, ...(page.search ? [{ OR: [
+            { title: contains }, { description: contains }, { assignees: { some: { user: { name: contains } } } },
+        ] }] : [])] };
+        const fields = ['title', 'status', 'priority', 'dueDate', 'createdAt'];
+        const field = page.sortBy && fields.includes(page.sortBy) ? page.sortBy : 'createdAt';
+        const [total, data] = await Promise.all([
+            prisma.task.count({ where }),
+            prisma.task.findMany({ where, include: taskInclude, orderBy: [{ [field]: page.sortOrder }, { id: 'asc' }], skip: page.skip, take: page.take }),
+        ]);
+        return { data, meta: buildMeta(total, page.page, page.limit) };
+    }
+
     static async list(user: TaskActor, filters: TaskFilters) {
         return prisma.task.findMany({
             where: buildTaskScopeWhere(user, filters),

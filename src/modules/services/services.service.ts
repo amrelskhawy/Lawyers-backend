@@ -2,7 +2,6 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { CreateServicePayload, UpdateServicePayload } from "./services.validator.js";
-import z from "zod";
 import { appEvents, SystemEvents } from "../../core/utils/events.js";
 import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
 
@@ -45,7 +44,7 @@ export class ServiceService {
               }
             : {};
 
-        const orderBy = q.sortBy
+        const orderBy = q.sortBy && ["name_ar", "name_en", "price", "createdAt", "isActive"].includes(q.sortBy)
             ? { [q.sortBy]: q.sortOrder }
             : { createdAt: "desc" as const };
 

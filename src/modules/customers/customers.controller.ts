@@ -11,6 +11,10 @@ export const listCustomers = asyncHandler(async (req: Request, res: Response) =>
     res.status(200).json(new AppResponse(true, "CUSTOMERS_RETRIEVED_SUCCESS", data, 200, meta));
 });
 
+export const listCustomerLocations = asyncHandler(async (_req: Request, res: Response) => {
+    res.status(200).json(new AppResponse(true, "CUSTOMER_LOCATIONS_RETRIEVED", await customerService.listLocations()));
+});
+
 export const getCustomer = asyncHandler(async (req: Request, res: Response) => {
     const id = req.params.id as string;
     const customer = await customerService.getCustomerById(id);

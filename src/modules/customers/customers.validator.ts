@@ -9,7 +9,9 @@ const CustomerBaseObject = z.object({
     fullName: z.string().min(2, "Full name must be at least 2 characters").max(100),
     email: z.string().regex(emailRegex, "Invalid email format").optional().nullable(),
     phone: z.string().regex(phoneRegex, "Invalid phone number format"),
-    location: z.string().max(255).optional(),
+    location: z.string().max(255).optional().nullable(),
+    nationalId: z.string().trim().max(30).optional().nullable(),
+    nationality: z.string().trim().max(100).optional().nullable(),
 });
 
 export const CreateCustomerSchema = CustomerBaseObject;
