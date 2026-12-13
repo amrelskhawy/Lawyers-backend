@@ -155,6 +155,18 @@ describe("ContractPaymentsService.update", () => {
 });
 
 describe("ContractPaymentsService.listForCase", () => {
+    it('returns optional period history in one query without loading payment attachments', async () => {
+        const paidAt = new Date('2026-12-01T10:00:00Z');
+        prismaMock.lawyerFeesContract.findMany.mockResolvedValue([{
+            id: 'c1', totalFees: '100.00', payments: [{ amount: '30.20', paidAt }],
+        }]);
+        const rows = await service.listForCase('case-1', true);
+        expect(rows[0].payments).toEqual([{ amount: 30.2, paidAt }]);
+        expect(prismaMock.lawyerFeesContract.findMany).toHaveBeenCalledOnce();
+        expect(prismaMock.lawyerFeesContract.findMany.mock.calls[0][0].select.payments)
+            .toEqual({ where: { isDeleted: false }, select: { amount: true, paidAt: true } });
+        expect(prismaMock.contractPayment.findMany).not.toHaveBeenCalled();
+    });
     it("rolls each contract on the case up to its own remaining balance", async () => {
         prismaMock.lawyerFeesContract.findMany.mockResolvedValue([
             {

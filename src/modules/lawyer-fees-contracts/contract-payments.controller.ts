@@ -12,7 +12,7 @@ export const listContractPayments = asyncHandler(async (req: AuthRequest, res: R
 });
 
 export const listCaseContractPayments = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const data = await service.listForCase(req.params.caseId as string);
+    const data = await service.listForCase(req.params.caseId as string, req.query.includeHistory === 'true');
     res.status(200).json(new AppResponse(true, "CONTRACT_PAYMENTS_RETRIEVED_SUCCESS", data));
 });
 

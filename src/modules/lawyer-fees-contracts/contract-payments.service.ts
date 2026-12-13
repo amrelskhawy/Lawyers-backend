@@ -221,7 +221,7 @@ export class ContractPaymentsService {
      * the payments icon in the cases list: one contract opens straight into the
      * dialog, several show a picker, none is a no-op.
      */
-    async listForCase(caseId: string) {
+    async listForCase(caseId: string, includeHistory = false) {
         const contracts = await prisma.lawyerFeesContract.findMany({
             where: { caseId, isDeleted: false },
             select: {
@@ -231,7 +231,7 @@ export class ContractPaymentsService {
                 totalFees: true,
                 currency: true,
                 contractDate: true,
-                payments: { where: { isDeleted: false }, select: { amount: true } },
+                payments: { where: { isDeleted: false }, select: { amount: true, paidAt: includeHistory } },
             },
             orderBy: { createdAt: "desc" },
         });
@@ -248,6 +248,7 @@ export class ContractPaymentsService {
                 totalFees,
                 paidTotal,
                 remaining: round2(totalFees - paidTotal),
+                ...(includeHistory ? { payments: c.payments.map(p => ({ amount: toAmount(p.amount), paidAt: p.paidAt })) } : {}),
             };
         });
     }

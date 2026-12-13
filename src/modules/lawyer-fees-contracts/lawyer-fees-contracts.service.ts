@@ -8,7 +8,7 @@ import { sendEmailWithTemplate } from "../../core/utils/email.js";
 import { PUBLIC_LINK_TTL_HOURS, PUBLIC_LINK_TTL_MS } from "../../core/constants/public-links.js";
 import { renderLawyerFeesContractPdf } from "./lawyer-fees-pdf.service.js";
 import type { UpdateLawyerFeesContractPayload } from "./lawyer-fees-contracts.validator.js";
-import { parseListQuery, buildMeta, type PageMeta } from "../../core/utils/pagination.js";
+import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
 
 const contractInclude = {
     customer: {
@@ -48,9 +48,27 @@ const DECIMAL_KEYS = ["totalFees", "firstInstallment", "secondInstallment"] as c
 const RELATION_KEYS = ["customerId", "caseId"] as const;
 
 export class LawyerFeesContractsService {
-    async list() {
+    private visibility(actor?: { id: string; role: string }): Prisma.LawyerFeesContractWhereInput {
+        if (!actor || actor.role === 'ADMIN' || actor.role === 'MODERATOR') return { isDeleted: false };
+        return { isDeleted: false, OR: [
+            { createdById: actor.id },
+            { case: { isDeleted: false, OR: [
+                { preferredLawyerId: actor.id }, { consultantId: actor.id },
+                { tempLawyerId: actor.id }, { tempConsultantId: actor.id },
+            ] } },
+        ] };
+    }
+
+    async assertAccess(id: string, actor: { id: string; role: string }) {
+        const contract = await prisma.lawyerFeesContract.findFirst({
+            where: { AND: [{ id }, this.visibility(actor)] }, select: { id: true },
+        });
+        if (!contract) throw new AppResponse(false, 'LAWYER_FEES_CONTRACT_NOT_FOUND', null, 404);
+    }
+
+    async list(actor?: { id: string; role: string }) {
         return prisma.lawyerFeesContract.findMany({
-            where: { isDeleted: false },
+            where: this.visibility(actor),
             include: contractInclude,
             orderBy: { createdAt: "desc" },
         });
@@ -63,17 +81,19 @@ export class LawyerFeesContractsService {
      */
     async listPaginated(
         query: Record<string, unknown>,
-    ): Promise<{ data: unknown[]; meta: PageMeta | null }> {
+        actor?: { id: string; role: string },
+    ) {
         const paginated = query.page !== undefined || query.limit !== undefined;
 
         if (!paginated) {
-            const data = await this.list();
+            const data = await this.list(actor);
             return { data, meta: null };
         }
 
         const q = parseListQuery(query);
+        const orderField = q.sortBy && ['contractNumber', 'clientName', 'contractDate', 'totalFees', 'createdAt'].includes(q.sortBy) ? q.sortBy : 'createdAt';
 
-        const and: Prisma.LawyerFeesContractWhereInput[] = [{ isDeleted: false }];
+        const and: Prisma.LawyerFeesContractWhereInput[] = [this.visibility(actor)];
 
         if (q.search) {
             const contains = { contains: q.search, mode: "insensitive" as const };
@@ -91,31 +111,34 @@ export class LawyerFeesContractsService {
 
         const where: Prisma.LawyerFeesContractWhereInput = { AND: and };
 
-        const [total, data] = await Promise.all([
+        const [total, data, signed, sent, drafts] = await Promise.all([
             prisma.lawyerFeesContract.count({ where }),
             prisma.lawyerFeesContract.findMany({
                 where,
                 include: contractInclude,
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ [orderField]: q.sortOrder }, { id: "asc" }],
                 skip: q.skip,
                 take: q.take,
             }),
+            prisma.lawyerFeesContract.count({ where: { AND: [where, { secondPartySignedAt: { not: null } }] } }),
+            prisma.lawyerFeesContract.count({ where: { AND: [where, { secondPartySignedAt: null, sentToClientAt: { not: null } }] } }),
+            prisma.lawyerFeesContract.count({ where: { AND: [where, { secondPartySignedAt: null, sentToClientAt: null }] } }),
         ]);
 
-        return { data, meta: buildMeta(total, q.page, q.limit) };
+        return { data, meta: { ...buildMeta(total, q.page, q.limit), summary: { total, signed, sent, drafts } } };
     }
 
-    async listByCase(caseId: string) {
+    async listByCase(caseId: string, actor?: { id: string; role: string }) {
         return prisma.lawyerFeesContract.findMany({
-            where: { caseId, isDeleted: false },
+            where: { AND: [{ caseId }, this.visibility(actor)] },
             include: contractInclude,
             orderBy: { createdAt: "desc" },
         });
     }
 
-    async listByCustomer(customerId: string) {
+    async listByCustomer(customerId: string, actor?: { id: string; role: string }) {
         return prisma.lawyerFeesContract.findMany({
-            where: { customerId, isDeleted: false },
+            where: { AND: [{ customerId }, this.visibility(actor)] },
             include: contractInclude,
             orderBy: { createdAt: "desc" },
         });

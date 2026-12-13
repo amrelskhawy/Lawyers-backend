@@ -34,6 +34,8 @@ async function assertCaseAccess(caseId: string, user: Actor) {
             customerId: true,
             preferredLawyerId: true,
             consultantId: true,
+            tempLawyerId: true,
+            tempConsultantId: true,
             sessionReceiverId: true,
             isDeleted: true,
             customer: { select: { fullName: true, phone: true, email: true } },
@@ -45,6 +47,8 @@ async function assertCaseAccess(caseId: string, user: Actor) {
         isCaseHandler &&
         c.preferredLawyerId !== user.id &&
         c.consultantId !== user.id &&
+        c.tempLawyerId !== user.id &&
+        c.tempConsultantId !== user.id &&
         c.sessionReceiverId !== user.id
     ) {
         throw new AppResponse(false, "AUTH_UNAUTHORIZED", null, 403);

@@ -1,0 +1,35 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const contracts = { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn() };
+vi.mock('../../core/db/prisma.js', () => ({ default: { lawyerFeesContract: contracts } }));
+vi.mock('../../core/services/google/drive.js', () => ({ driveService: {} }));
+vi.mock('../../core/services/waapi/waapi.service.js', () => ({ sendWhatsAppMessage: vi.fn() }));
+vi.mock('../../core/utils/email.js', () => ({ sendEmailWithTemplate: vi.fn() }));
+vi.mock('./lawyer-fees-pdf.service.js', () => ({ renderLawyerFeesContractPdf: vi.fn() }));
+const { LawyerFeesContractsService } = await import('./lawyer-fees-contracts.service.js');
+const service = new LawyerFeesContractsService();
+
+beforeEach(() => { vi.resetAllMocks(); contracts.findMany.mockResolvedValue([]); contracts.count.mockResolvedValue(0); });
+
+describe('fee contract visibility', () => {
+    it.each(['LAWYER', 'CONSULTANT'])('scopes both rows and all summary counts for %s', async role => {
+        await service.listPaginated({ page: '1' }, { id: 'staff', role });
+        const where = contracts.findMany.mock.calls[0][0].where;
+        expect(where.AND[0]).toMatchObject({ isDeleted: false, OR: [
+            { createdById: 'staff' }, { case: { isDeleted: false, OR: [
+                { preferredLawyerId: 'staff' }, { consultantId: 'staff' }, { tempLawyerId: 'staff' }, { tempConsultantId: 'staff' },
+            ] } },
+        ] });
+        for (const [query] of contracts.count.mock.calls) expect(JSON.stringify(query.where)).toContain('staff');
+    });
+    it('refuses an out-of-scope contract before read or mutation', async () => {
+        contracts.findFirst.mockResolvedValue(null);
+        await expect(service.assertAccess('contract', { id: 'staff', role: 'LAWYER' })).rejects.toMatchObject({ statusCode: 404 });
+    });
+    it('returns correct complete-set summary metadata independently of page size', async () => {
+        contracts.count.mockResolvedValueOnce(12).mockResolvedValueOnce(5).mockResolvedValueOnce(4).mockResolvedValueOnce(3);
+        const result = await service.listPaginated({ page: '2', limit: '5' }, { id: 'admin', role: 'ADMIN' });
+        expect(result.meta).toMatchObject({ total: 12, page: 2, summary: { total: 12, signed: 5, sent: 4, drafts: 3 } });
+        expect(contracts.findMany.mock.calls[0][0]).toMatchObject({ skip: 5, take: 5 });
+    });
+});
