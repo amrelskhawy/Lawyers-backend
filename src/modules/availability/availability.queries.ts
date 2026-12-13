@@ -14,7 +14,7 @@ export class AvailabilityQueries {
 
     async getHolidayBlocks(date: Date) {
         return await prisma.holiday.findMany({
-            where: { date: startOfDay(date) }
+            where: { date: startOfDay(date), blocksBookings: true }
         });
     }
 
@@ -92,7 +92,7 @@ export class AvailabilityQueries {
     async getMonthHolidays(start: Date, end: Date) {
         return await prisma.holiday.findMany({
             where: {
-                date: { gte: start, lte: end }
+                date: { gte: start, lte: end }, blocksBookings: true
             }
         });
     }

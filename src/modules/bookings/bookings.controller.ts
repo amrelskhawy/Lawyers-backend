@@ -4,6 +4,7 @@ import { BookingService } from "./bookings.service.js";
 import { AvailabilityEngine } from "../availability/index.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { AuthRequest } from "../../core/middlewares/authMiddleware.js";
+import { BookingCalendarQuery } from './booking-calendar.query.js';
 
 
 const bookingService = new BookingService();
@@ -85,7 +86,11 @@ export const getBookingMetadata = asyncHandler(async (req: Request, res: Respons
 });
 
 export const getAllBookings = asyncHandler(async (req: Request, res: Response) => {
-    const bookings = await bookingService.getAllBookings();
+    const customerId = typeof req.query.customerId === "string" ? req.query.customerId : undefined;
+    const query = BookingCalendarQuery.safeParse(req.query);
+    if (!query.success) throw new AppResponse(false, 'VALIDATION_ERROR', query.error.format(), 400);
+    const { from, to } = query.data;
+    const bookings = await bookingService.getAllBookings(customerId, from && to ? { from, to } : undefined);
     res.status(200).json(new AppResponse(true, "ALL_BOOKINGS_RETRIEVED", bookings));
 });
 

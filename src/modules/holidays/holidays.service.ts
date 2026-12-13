@@ -6,79 +6,70 @@ import { appEvents, SystemEvents } from "../../core/utils/events.js";
 import { parseTimeTo24h } from "./holidays.types.js";
 import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
 
+type HolidayWindow = { isFullDay: boolean; startTime: string | null; endTime: string | null };
+
+function bookingMinutes(time: string) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(time);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : parseTimeTo24h(time);
+}
+
 export class HolidaysService {
     async createHoliday(payload: HolidayPayload) {
-        const dateObj = new Date(payload.date);
-        if (isNaN(dateObj.getTime())) {
-            throw new AppResponse(false, "INVALID_DATE", null, 400);
+        const date = this.normalizedHolidayDate(payload.date);
+        const window = this.holidayWindow(payload);
+        const blocksBookings = payload.blocksBookings ?? true;
+        if (blocksBookings) {
+            await this.assertNoHolidayOverlap(date, window);
+            await this.assertNoBookingOverlap(date, window);
         }
-
-        const normalizedDate = startOfDay(dateObj);
-
-        // Prevent past holidays
-        const today = startOfDay(new Date());
-        if (normalizedDate < today) {
-            throw new AppResponse(false, "DATE_IN_PAST", null, 400);
-        }
-
-        // Determine isFullDay
-        let isFullDay = payload.isFullDay || false;
-        if (!payload.startTime && !payload.endTime) {
-            isFullDay = true;
-        }
-
-        let newStart: string | null | undefined = payload.startTime;
-        let newEnd: string | null | undefined = payload.endTime;
-
-        if (isFullDay) {
-            newStart = null;
-            newEnd = null;
-        } else {
-            newStart = newStart || "00:00";
-            newEnd = newEnd || "23:59";
-
-            if (parseTimeTo24h(newStart) >= parseTimeTo24h(newEnd)) {
-                throw new AppResponse(false, "INVALID_TIME_RANGE", null, 400);
-            }
-        }
-
-        const existingHolidays = await prisma.holiday.findMany({
-            where: { date: normalizedDate },
+        const holiday = await prisma.holiday.create({
+            data: { date, name: payload.name, ...window, blocksBookings },
         });
+        appEvents.emitDataChange(SystemEvents.HOLIDAY_CREATED, { holidayId: holiday.id });
+        return { ...holiday, date: format(holiday.date, "yyyy-MM-dd") };
+    }
 
-        // Check for overlaps
+    private normalizedHolidayDate(requestedDate: Date) {
+        const parsedDate = new Date(requestedDate);
+        if (isNaN(parsedDate.getTime())) throw new AppResponse(false, "INVALID_DATE", null, 400);
+        const date = startOfDay(parsedDate);
+        if (date < startOfDay(new Date())) throw new AppResponse(false, "DATE_IN_PAST", null, 400);
+        return date;
+    }
+
+    private holidayWindow(payload: HolidayPayload) {
+        const isFullDay = payload.isFullDay || (!payload.startTime && !payload.endTime);
+        if (isFullDay) return { isFullDay, startTime: null, endTime: null };
+        const startTime = payload.startTime || "00:00";
+        const endTime = payload.endTime || "23:59";
+        if (parseTimeTo24h(startTime) >= parseTimeTo24h(endTime)) {
+            throw new AppResponse(false, "INVALID_TIME_RANGE", null, 400);
+        }
+        return { isFullDay, startTime, endTime };
+    }
+
+    private async assertNoHolidayOverlap(date: Date, window: HolidayWindow) {
+        const existingHolidays = await prisma.holiday.findMany({ where: { date, blocksBookings: true } });
         for (const holiday of existingHolidays) {
-            if (holiday.isFullDay || isFullDay) {
+            if (holiday.isFullDay || window.isFullDay) {
                 throw new AppResponse(false, "HOLIDAY_FULL_DAY_EXISTS", null, 409);
             }
-
-            const hStart = holiday.startTime || "00:00";
-            const hEnd = holiday.endTime || "23:59";
-
-            const nStart = newStart || "00:00";
-            const nEnd = newEnd || "23:59";
-
-            if (parseTimeTo24h(nStart) < parseTimeTo24h(hEnd) && parseTimeTo24h(nEnd) > parseTimeTo24h(hStart)) {
-                throw new AppResponse(false, "HOLIDAY_OVERLAP", null, 409);
-            }
+            const startsBeforeEnd = parseTimeTo24h(window.startTime || "00:00") < parseTimeTo24h(holiday.endTime || "23:59");
+            const endsAfterStart = parseTimeTo24h(window.endTime || "23:59") > parseTimeTo24h(holiday.startTime || "00:00");
+            if (startsBeforeEnd && endsAfterStart) throw new AppResponse(false, "HOLIDAY_OVERLAP", null, 409);
         }
+    }
 
-        const holiday = await prisma.holiday.create({
-            data: {
-                date: normalizedDate,
-                name: payload.name,
-                startTime: newStart,
-                endTime: newEnd,
-                isFullDay
-            },
+    private async assertNoBookingOverlap(date: Date, window: HolidayWindow) {
+        const bookings = await prisma.booking.findMany({
+            where: { date, status: { in: ['PENDING', 'CONFIRMED'] } },
+            select: { startTime: true, endTime: true },
         });
-
-        appEvents.emitDataChange(SystemEvents.HOLIDAY_CREATED, { holidayId: holiday.id });
-
-        return {
-            ...holiday,
-            date: format(holiday.date, "yyyy-MM-dd")
-        };
+        const conflicts = bookings.filter(booking => window.isFullDay || !booking.startTime || !booking.endTime || (
+            bookingMinutes(booking.startTime) < bookingMinutes(window.endTime || '11:59 PM') &&
+            bookingMinutes(booking.endTime) > bookingMinutes(window.startTime || '12:00 AM')
+        )).length;
+        if (conflicts) throw new AppResponse(false, 'HOLIDAY_BOOKING_CONFLICT', { count: conflicts }, 409);
     }
 
     async getHolidaysByRange(startDate: Date, endDate: Date) {
@@ -130,19 +121,24 @@ export class HolidaysService {
         }
 
         const q = parseListQuery(query);
-        const [total, holidays] = await Promise.all([
+        const [total, holidays, kinds] = await Promise.all([
             prisma.holiday.count({ where }),
             prisma.holiday.findMany({
                 where,
-                orderBy: { date: "asc" },
+                orderBy: q.sortBy && ["name", "date", "startTime", "endTime"].includes(q.sortBy) ? { [q.sortBy]: q.sortOrder } : { date: "asc" },
                 skip: q.skip,
                 take: q.take,
             }),
+            prisma.holiday.groupBy({ by: ['isFullDay'], where, _count: { _all: true } }),
         ]);
 
         return {
             data: holidays.map(h => ({ ...h, date: format(h.date, "yyyy-MM-dd") })),
-            meta: buildMeta(total, q.page, q.limit),
+            meta: { ...buildMeta(total, q.page, q.limit), summary: {
+                total,
+                fullDay: kinds.find(group => group.isFullDay)?._count._all ?? 0,
+                partialDay: kinds.find(group => !group.isFullDay)?._count._all ?? 0,
+            } },
         };
     }
 

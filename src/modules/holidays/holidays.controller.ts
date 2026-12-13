@@ -7,13 +7,13 @@ import { AppResponse } from "../../core/utils/AppResponse.js";
 const holidaysService = new HolidaysService();
 
 export const createHoliday = asyncHandler(async (req: Request, res: Response) => {
-    const { date, name, startTime, endTime, isFullDay } = req.body;
+    const { date, name, startTime, endTime, isFullDay, blocksBookings } = req.body;
 
     if (!date || !name) {
         throw new AppResponse(false, "HOLIDAY_DETAILS_MISSING", null, 400);
     }
 
-    const holiday = await holidaysService.createHoliday({ date, name, startTime, endTime, isFullDay });
+    const holiday = await holidaysService.createHoliday({ date, name, startTime, endTime, isFullDay, blocksBookings });
     res.status(201).json(new AppResponse(true, "HOLIDAY_CREATED_SUCCESS", holiday));
 });
 

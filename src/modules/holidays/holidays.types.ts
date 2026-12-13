@@ -17,6 +17,7 @@ export const HolidaySchema = z.object({
   startTime: z.string().nullable().optional(),
   endTime: z.string().nullable().optional(),
   isFullDay: z.boolean().nullable().optional().default(false).transform((val) => val ?? false),
+  blocksBookings: z.boolean().default(true),
 })
   .refine((data) => {
     if (!data.isFullDay) {

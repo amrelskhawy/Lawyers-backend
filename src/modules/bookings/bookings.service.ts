@@ -207,8 +207,13 @@ export class BookingService {
         }
     }
 
-    async getAllBookings() {
+    /** All bookings, or only one customer's when `customerId` is given (client details page). */
+    async getAllBookings(customerId?: string, range?: { from: string; to: string }) {
         return await prisma.booking.findMany({
+            where: {
+                ...(customerId ? { customerId } : {}),
+                ...(range ? { date: { gte: new Date(range.from + 'T00:00:00Z'), lt: new Date(range.to + 'T00:00:00Z') } } : {}),
+            },
             include: { service: true, customer: true },
             orderBy: { date: "desc" },
         });
