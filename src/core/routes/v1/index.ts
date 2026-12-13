@@ -13,6 +13,7 @@ import customersRoutes from "../../../modules/customers/customers.routes.js";
 import organizersRoutes from "../../../modules/organizers/organizers.routes.js";
 import casesRoutes from "../../../modules/cases/cases.routes.js";
 import sessionReportsRoutes from "../../../modules/session-reports/session-reports.routes.js";
+import followUpReportsRoutes from '../../../modules/follow-up-reports/follow-up-reports.routes.js';
 import fieldVisitReportsRoutes from "../../../modules/field-visit-reports/field-visit-reports.routes.js";
 import lawyerFeesContractsRoutes, {
     lawyerFeesContractSigningPublicRouter,
@@ -31,8 +32,10 @@ import feedbackRoutes, {
     publicFeedbackRouter,
 } from "../../../modules/feedback/feedback.routes.js";
 import broadcastsRoutes from "../../../modules/broadcasts/broadcasts.routes.js";
+import dashboardRoutes from "../../../modules/dashboard/dashboard.routes.js";
 
 const router = Router();
+router.use("/dashboard", dashboardRoutes);
 
 router.use("/auth", authRoutes);
 router.use("/admin", adminRoutes);
@@ -48,6 +51,7 @@ router.use("/customers", customersRoutes);
 router.use("/organizers", organizersRoutes);
 router.use("/cases", casesRoutes);
 router.use("/session-reports", sessionReportsRoutes);
+router.use('/follow-up-reports', followUpReportsRoutes);
 router.use("/field-visit-reports", fieldVisitReportsRoutes);
 router.use("/lawyer-fees-contracts", lawyerFeesContractsRoutes);
 router.use("/public/sign-contract", lawyerFeesContractSigningPublicRouter);
