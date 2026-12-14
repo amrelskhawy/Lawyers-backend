@@ -22,6 +22,7 @@ import activityLogsRoutes from "../../../modules/activity-logs/activity-logs.rou
 import remindersRoutes from "../../../modules/reminders/reminders.routes.js";
 import attachmentsRoutes, { caseUploadLinkPublicRouter } from "../../../modules/attachments/attachments.routes.js";
 import signaturesRoutes from "../../../modules/signatures/signatures.routes.js";
+import signingDocumentsRoutes from "../../../modules/signing-documents/signing-documents.routes.js";
 import financialsRoutes from "../../../modules/financials/financials.routes.js";
 import consultingRoutes from "../../../modules/consulting/consulting.routes.js";
 import tasksRoutes from "../../../modules/tasks/tasks.routes.js";
@@ -60,6 +61,7 @@ router.use("/reminders", remindersRoutes);
 router.use("/attachments", attachmentsRoutes);
 router.use("/public/case-upload", caseUploadLinkPublicRouter);
 router.use("/signatures", signaturesRoutes);
+router.use("/signing-documents", signingDocumentsRoutes);
 router.use("/financials", financialsRoutes);
 router.use("/consulting", consultingRoutes);
 router.use("/tasks", tasksRoutes);
