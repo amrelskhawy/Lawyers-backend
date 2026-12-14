@@ -91,3 +91,17 @@ describe('CasesService.overview', () => {
         expect(prismaMock.case.count.mock.calls[1][0].where.AND[1]).toEqual({ sessionDate: { gte: start, lt: tomorrow } });
     });
 });
+
+describe("CasesService.listUnscheduled", () => {
+    it("lists only never-scheduled cases when scheduling is 'none'", async () => {
+        await cases.listUnscheduled(LAWYER, { query: PAGE, scheduling: "none" });
+        const { where } = prismaMock.case.findMany.mock.calls[0][0];
+        expect(where.AND[1]).toEqual({ completedAt: null, sessionDate: null });
+    });
+
+    it("returns never-scheduled and past-session counts in the meta", async () => {
+        prismaMock.case.count.mockResolvedValueOnce(5).mockResolvedValueOnce(3).mockResolvedValueOnce(2);
+        const { meta } = await cases.listUnscheduled(LAWYER, { query: PAGE });
+        expect(meta).toMatchObject({ total: 5, neverScheduledCount: 3, pastSessionCount: 2 });
+    });
+});

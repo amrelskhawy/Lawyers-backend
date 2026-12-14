@@ -79,6 +79,7 @@ export const listUnscheduledCases = asyncHandler(async (req: AuthRequest, res: R
         caseDegree: asStr(req.query.caseDegree) as never,
         lawyerId: asStr(req.query.lawyerId),
         isRealCustomer: realCustomer,
+        scheduling: req.query.scheduling === "none" || req.query.scheduling === "past" ? req.query.scheduling : undefined,
     });
     res.status(200).json(new AppResponse(true, "CASES_RETRIEVED_SUCCESS", data, 200, meta));
 });

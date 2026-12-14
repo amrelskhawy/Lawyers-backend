@@ -131,7 +131,11 @@ export interface CaseListOptions {
     isRealCustomer?: boolean;
     /** Restrict to one customer's cases — used by the fee-contract case picker. */
     customerId?: string;
+    /** Unscheduled list only: never given a session ("none") or past its last one ("past"). */
+    scheduling?: UnscheduledScope;
 }
+
+export type UnscheduledScope = "none" | "past";
 
 export class CasesService {
     /** Bounded dashboard queries reuse the same role scope as every case list. */
@@ -302,10 +306,12 @@ export class CasesService {
     async listUnscheduled(requestingUser: RequestingUser, opts: CaseListOptions = {}) {
         // A closed case is done and never needs (re)scheduling, so exclude it
         // regardless of whether a session was ever set.
-        const needsScheduling: Prisma.CaseWhereInput = {
-            completedAt: null,
-            OR: [{ sessionDate: null }, { sessionDate: { lt: new Date() } }],
-        };
+        const neverScheduled: Prisma.CaseWhereInput = { completedAt: null, sessionDate: null };
+        const pastSession: Prisma.CaseWhereInput = { completedAt: null, sessionDate: { lt: new Date() } };
+        const needsScheduling: Prisma.CaseWhereInput =
+            opts.scheduling === "none" ? neverScheduled
+                : opts.scheduling === "past" ? pastSession
+                    : { OR: [neverScheduled, pastSession] };
 
         // The list honours the active degree filter; the degree cards, however, are
         // counted over the same unscheduled scope WITHOUT that filter so every card
@@ -316,9 +322,8 @@ export class CasesService {
                 needsScheduling,
             ],
         };
-        const where: Prisma.CaseWhereInput = {
-            AND: [this.buildListWhere(requestingUser, opts), needsScheduling],
-        };
+        const filtered = this.buildListWhere(requestingUser, opts);
+        const where: Prisma.CaseWhereInput = { AND: [filtered, needsScheduling] };
 
         const wantsPage =
             opts.query != null && (opts.query.page != null || opts.query.limit != null);
@@ -332,7 +337,8 @@ export class CasesService {
         }
 
         const q = parseListQuery(opts.query ?? {}, { defaultLimit: 10 });
-        const [total, data, degreeGroups] = await Promise.all([
+        // The split counts ignore the scheduling filter so both summary cards stay filled.
+        const [total, data, degreeGroups, neverScheduledCount, pastSessionCount] = await Promise.all([
             prisma.case.count({ where }),
             prisma.case.findMany({
                 where,
@@ -342,6 +348,8 @@ export class CasesService {
                 take: q.take,
             }),
             prisma.case.groupBy({ by: ["caseDegree"], where: baseWhere, _count: { _all: true } }),
+            prisma.case.count({ where: { AND: [filtered, neverScheduled] } }),
+            prisma.case.count({ where: { AND: [filtered, pastSession] } }),
         ]);
 
         const degreeCounts: Record<string, number> = {};
@@ -349,7 +357,10 @@ export class CasesService {
             degreeCounts[g.caseDegree ?? "UNASSIGNED"] = g._count._all;
         }
 
-        return { data, meta: { ...buildMeta(total, q.page, q.limit), degreeCounts } };
+        return {
+            data,
+            meta: { ...buildMeta(total, q.page, q.limit), degreeCounts, neverScheduledCount, pastSessionCount },
+        };
     }
 
     /** Cases still awaiting accept/reject in the requesting user's own slot. */
