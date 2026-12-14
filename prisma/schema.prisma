@@ -42,6 +42,7 @@ model User {
   createdFieldVisitReports   FieldVisitReport[]   @relation("FieldVisitReportCreator")
   updatedFieldVisitReports   FieldVisitReport[]   @relation("FieldVisitReportUpdater")
   createdLawyerFeesContracts LawyerFeesContract[] @relation("LawyerFeesContractCreator")
+  sentSigningDocuments       SigningDocument[]    @relation("SigningDocumentSender")
   updatedLawyerFeesContracts LawyerFeesContract[] @relation("LawyerFeesContractUpdater")
 
   createdBookings          Booking[]          @relation("BookingCreator")
@@ -335,6 +336,7 @@ model Customer {
   cases               Case[]
   lawyerFeesContracts LawyerFeesContract[]
   consultingRecords   ConsultingRecord[]
+  signingDocuments    SigningDocument[]
 
   @@index([createdById])
   @@index([updatedById])
@@ -523,6 +525,44 @@ model Signature {
   driveFileId String
 
   createdAt DateTime @default(now())
+}
+
+/// How a document was handed to the client for signing.
+enum SigningDocumentChannel {
+  WHATSAPP
+  EMAIL
+  DOWNLOAD
+}
+
+/// A document sent to a client for signature: the original and, once the client
+/// returns it, the signed copy. Both files live in the client's Drive folder.
+model SigningDocument {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  originalName    String
+  originalMime    String
+  originalSize    Int
+  originalDriveId String
+
+  signedName    String?
+  signedMime    String?
+  signedSize    Int?
+  signedDriveId String?
+  signedAt      DateTime?
+
+  sentVia SigningDocumentChannel?
+  sentAt  DateTime?
+
+  sentById String
+  sentBy   User   @relation("SigningDocumentSender", fields: [sentById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([createdAt])
 }
 
 model CaseAttachment {
