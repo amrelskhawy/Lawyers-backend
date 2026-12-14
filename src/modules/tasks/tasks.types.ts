@@ -12,6 +12,8 @@ export interface TaskFilters {
     caseId?: string;
     /** Narrows to tasks this user created or is assigned to — within the caller's own scope, never beyond it. */
     userId?: string;
+    /** Narrows to tasks this user created — also within the caller's own scope. */
+    createdById?: string;
 }
 
 export interface CreateTaskPayload {

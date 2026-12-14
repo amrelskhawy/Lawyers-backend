@@ -39,14 +39,17 @@ export function buildTaskScopeWhere(
     const where: Prisma.TaskWhereInput = { ...scope };
     // ANDed with the scope, so filtering by someone else can only shrink what
     // the caller already sees.
+    const narrowing: Prisma.TaskWhereInput[] = [];
     if (filters.userId) {
-        where.AND = {
+        narrowing.push({
             OR: [
                 { createdById: filters.userId },
                 { assignees: { some: { userId: filters.userId } } },
             ],
-        };
+        });
     }
+    if (filters.createdById) narrowing.push({ createdById: filters.createdById });
+    if (narrowing.length) where.AND = narrowing.length === 1 ? narrowing[0] : narrowing;
     if (filters.status) where.status = filters.status;
     else if (filters.excludeStatus) where.status = { not: filters.excludeStatus };
     if (filters.priority) where.priority = filters.priority;

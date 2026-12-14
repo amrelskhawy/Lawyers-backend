@@ -89,6 +89,16 @@ describe("buildTaskScopeWhere", () => {
             },
         });
     });
+
+    it("narrows to a creator inside my scope, alongside a userId filter", () => {
+        expect(buildTaskScopeWhere(ME_USER, { userId: OTHER, createdById: OTHER })).toEqual({
+            OR: [{ createdById: ME }, { assignees: { some: { userId: ME } } }],
+            AND: [
+                { OR: [{ createdById: OTHER }, { assignees: { some: { userId: OTHER } } }] },
+                { createdById: OTHER },
+            ],
+        });
+    });
 });
 
 describe("canEditTask", () => {

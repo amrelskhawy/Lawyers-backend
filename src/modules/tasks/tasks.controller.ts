@@ -9,8 +9,9 @@ import type { TaskPriority, TaskStatus } from "@prisma/client";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A malformed id is ignored rather than sent to the database. */
-const readUserId = (query: AuthRequest["query"]) =>
-    typeof query.userId === "string" && UUID.test(query.userId) ? query.userId : undefined;
+const readUuid = (value: unknown) =>
+    typeof value === "string" && UUID.test(value) ? value : undefined;
+const readUserId = (query: AuthRequest["query"]) => readUuid(query.userId);
 
 const readFilters = (query: AuthRequest["query"]): TaskFilters => {
     const pick = <T extends string>(value: unknown, allowed: readonly string[]) =>
@@ -23,6 +24,7 @@ const readFilters = (query: AuthRequest["query"]): TaskFilters => {
         priority: pick<TaskPriority>(query.priority, ["LOW", "MEDIUM", "HIGH"]),
         caseId: typeof query.caseId === "string" ? query.caseId : undefined,
         userId: readUserId(query),
+        createdById: readUuid(query.createdById),
     };
 };
 
