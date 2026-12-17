@@ -49,6 +49,10 @@ export class ServiceService {
             where.categoryId = query.categoryId as ServiceCategoryId;
         }
 
+        if (query.isInstallmentPlans === "true" || query.isInstallmentPlans === "false") {
+            where.isInstallmentPlans = query.isInstallmentPlans === "true";
+        }
+
         const orderBy = q.sortBy && ["name_ar", "name_en", "price", "createdAt", "isActive"].includes(q.sortBy)
             ? { [q.sortBy]: q.sortOrder }
             : { createdAt: "desc" as const };

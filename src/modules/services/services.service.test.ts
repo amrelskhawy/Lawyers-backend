@@ -16,6 +16,10 @@ describe('dashboard service list', () => {
     expect(prismaMock.service.findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 10, take: 10 }));
     expect(result.meta?.total).toBe(1);
   });
+  it('filters by the installment-plan switch when the dashboard asks for it', async () => {
+    await service.listServices({ page: '1', isInstallmentPlans: 'true' } as never);
+    expect(prismaMock.service.count.mock.calls[0]![0].where).toEqual({ isInstallmentPlans: true });
+  });
   it('keeps the public non-paginated service response unchanged', async () => {
     const result = await service.listServices({ categoryId: 'REAL_ESTATE' });
     expect(prismaMock.service.findMany).toHaveBeenCalledWith({ orderBy: { createdAt: 'desc' } });
