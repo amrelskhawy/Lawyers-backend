@@ -302,6 +302,8 @@ describe("sitemap", () => {
         expect(prismaMock.article.findMany).toHaveBeenCalledWith(
             expect.objectContaining({ where: { status: "PUBLISHED", noIndex: false } }),
         );
+        expect(xml).toContain("<loc>https://www.saadalboqami.com/</loc>");
+        expect(xml).toContain("<loc>https://www.saadalboqami.com/services/commercial-affairs</loc>");
         expect(xml).toContain("<loc>https://www.saadalboqami.com/articles</loc>");
         expect(xml).toContain("<loc>https://www.saadalboqami.com/news</loc>");
         expect(xml).toContain(`<loc>${articleUrl("post-a")}</loc>`);

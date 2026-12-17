@@ -1,3 +1,4 @@
+import { SERVICE_CATEGORIES } from "../../core/constants/service-categories.js";
 import { ArticleCategory, Prisma } from "@prisma/client";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
@@ -318,7 +319,8 @@ export class ArticlesService {
     }
 
     /**
-     * `/sitemap.xml` for the blog. Only published, indexable articles — listing
+     * `/sitemap.xml` for the whole public site: the fixed pages, the practice
+     * areas, and every article/news item. Only published, indexable ones — listing
      * a draft or a noindex page is a crawl-budget leak and shows up in Search
      * Console as a "submitted URL marked noindex" error.
      */
@@ -330,6 +332,10 @@ export class ArticlesService {
         });
 
         return buildSitemapXml([
+            { loc: `${SITE_URL}/`, changefreq: "weekly", priority: "1.0" },
+            ...["services", ...SERVICE_CATEGORIES.map((c) => `services/${c.slug}`), "booking", "feedback"].map(
+                (path) => ({ loc: `${SITE_URL}/${path}`, changefreq: "weekly", priority: "0.8" }),
+            ),
             ...Object.values(CATEGORY_PATH).map((path) => ({
                 loc: `${SITE_URL}/${path}`,
                 changefreq: "daily",
