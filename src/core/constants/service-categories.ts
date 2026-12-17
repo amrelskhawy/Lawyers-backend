@@ -182,3 +182,19 @@ export const SERVICE_CATEGORIES: ServiceCategoryMeta[] = [
 
 export const SERVICE_CATEGORY_BY_ID = new Map(SERVICE_CATEGORIES.map((c) => [c.id, c]));
 export const SERVICE_CATEGORY_BY_SLUG = new Map(SERVICE_CATEGORIES.map((c) => [c.slug, c]));
+
+/** Short URLs that were shared for a category. The page's canonical stays the real slug. */
+const SLUG_ALIASES: Record<string, string> = {
+    commercial: "commercial-affairs",
+    criminal: "criminal-cybercrime",
+    labor: "labor-disputes",
+    family: "family-personal-status",
+    banking: "banking-insurance",
+    medical: "medical-malpractice",
+    zakat: "zakat-tax",
+    execution: "execution-cases",
+};
+
+export function findServiceCategory(slug: string): ServiceCategoryMeta | undefined {
+    return SERVICE_CATEGORY_BY_SLUG.get(SLUG_ALIASES[slug] ?? slug);
+}

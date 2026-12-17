@@ -3,7 +3,7 @@ import asyncHandler from "express-async-handler";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { format } from "date-fns";
-import { SERVICE_CATEGORIES, SERVICE_CATEGORY_BY_SLUG } from "../../core/constants/service-categories.js";
+import { SERVICE_CATEGORIES, findServiceCategory } from "../../core/constants/service-categories.js";
 
 export const getPublicData = asyncHandler(
   async (req: Request, res: Response) => {
@@ -114,7 +114,7 @@ export const getServiceCategories = asyncHandler(
 export const getServiceCategoryBySlug = asyncHandler(
   async (req: Request, res: Response) => {
     const slug = req.params.slug as string;
-    const category = SERVICE_CATEGORY_BY_SLUG.get(slug);
+    const category = findServiceCategory(slug);
 
     if (!category) {
       throw new AppResponse(false, "SERVICE_CATEGORY_NOT_FOUND", null, 404);
