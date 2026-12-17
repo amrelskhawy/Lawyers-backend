@@ -308,7 +308,7 @@ export class ReminderService {
         }
         // ADMIN / MODERATOR: no additional filter — see all.
 
-        return prisma.reminder.findMany({
+        const reminders = await prisma.reminder.findMany({
             where,
             orderBy: { memoDeadline: "asc" },
             include: {
@@ -336,6 +336,8 @@ export class ReminderService {
                 createdBy: { select: { name: true, nameAr: true } },
             },
         });
+        // Memo requests are delivered through the WhatsApp transport above.
+        return reminders.map(reminder => ({ ...reminder, channel: "WHATSAPP" as const }));
     }
 
     /**
