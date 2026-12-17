@@ -47,6 +47,39 @@ const DECIMAL_KEYS = ["totalFees", "firstInstallment", "secondInstallment"] as c
 
 const RELATION_KEYS = ["customerId", "caseId"] as const;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Where-clause for the list's status filter. The three states are mutually exclusive. */
+function statusFilter(status: unknown): Prisma.LawyerFeesContractWhereInput | undefined {
+    switch (status) {
+        case 'SIGNED': return { secondPartySignedAt: { not: null } };
+        case 'SENT': return { secondPartySignedAt: null, sentToClientAt: { not: null } };
+        case 'DRAFT': return { secondPartySignedAt: null, sentToClientAt: null };
+        default: return undefined;
+    }
+}
+
+/** Parses a strict YYYY-MM-DD calendar day in UTC; anything else (including Feb 31) is rejected. */
+function parseCalendarDay(value: unknown): Date | undefined {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+    const date = new Date(`${value}T00:00:00Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return undefined;
+    return date;
+}
+
+/**
+ * Inclusive `contractDate` range. Bounds are ignored when invalid rather than
+ * passed to Prisma. `contractTo` is inclusive, so the range ends at the start
+ * of the following day.
+ */
+function contractDateFilter(from: unknown, to: unknown): Prisma.LawyerFeesContractWhereInput | undefined {
+    const gte = parseCalendarDay(from);
+    const toDay = parseCalendarDay(to);
+    const lt = toDay && new Date(toDay.getTime() + DAY_MS);
+    const range = { ...(gte && { gte }), ...(lt && { lt }) };
+    return Object.keys(range).length ? { contractDate: range } : undefined;
+}
+
 export class LawyerFeesContractsService {
     private visibility(actor?: { id: string; role: string }): Prisma.LawyerFeesContractWhereInput {
         if (!actor || actor.role === 'ADMIN' || actor.role === 'MODERATOR') return { isDeleted: false };
@@ -109,9 +142,14 @@ export class LawyerFeesContractsService {
             });
         }
 
+        const statusWhere = statusFilter(query.status);
+        if (statusWhere) and.push(statusWhere);
+        const dateWhere = contractDateFilter(query.contractFrom, query.contractTo);
+        if (dateWhere) and.push(dateWhere);
+
         const where: Prisma.LawyerFeesContractWhereInput = { AND: and };
 
-        const [total, data, signed, sent, drafts] = await Promise.all([
+        const [total, data, signed, sent, drafts, fees] = await Promise.all([
             prisma.lawyerFeesContract.count({ where }),
             prisma.lawyerFeesContract.findMany({
                 where,
@@ -123,9 +161,11 @@ export class LawyerFeesContractsService {
             prisma.lawyerFeesContract.count({ where: { AND: [where, { secondPartySignedAt: { not: null } }] } }),
             prisma.lawyerFeesContract.count({ where: { AND: [where, { secondPartySignedAt: null, sentToClientAt: { not: null } }] } }),
             prisma.lawyerFeesContract.count({ where: { AND: [where, { secondPartySignedAt: null, sentToClientAt: null }] } }),
+            prisma.lawyerFeesContract.groupBy({ by: ['currency'], where, _sum: { totalFees: true } }),
         ]);
 
-        return { data, meta: { ...buildMeta(total, q.page, q.limit), summary: { total, signed, sent, drafts } } };
+        const feesByCurrency = fees.map((group) => ({ currency: group.currency, total: Number(group._sum.totalFees ?? 0) }));
+        return { data, meta: { ...buildMeta(total, q.page, q.limit), summary: { total, signed, sent, drafts, feesByCurrency } } };
     }
 
     async listByCase(caseId: string, actor?: { id: string; role: string }) {
