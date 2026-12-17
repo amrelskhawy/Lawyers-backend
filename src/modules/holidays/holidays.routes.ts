@@ -1,6 +1,7 @@
 import express from "express";
 import {
     createHoliday,
+    updateHoliday,
     getHolidays,
     getHolidaysInRange,
     deleteHoliday,
@@ -21,6 +22,7 @@ router.get("/range", getHolidaysInRange);
 
 // Admin-only routes
 router.post("/", protect, requireRole("ADMIN", "MODERATOR"), validateRequest(HolidaySchema), logActivity("CREATE", "Holiday"), createHoliday);
+router.patch("/:id", protect, requireRole("ADMIN", "MODERATOR"), validateRequest(HolidaySchema), logActivity("UPDATE", "Holiday"), updateHoliday);
 router.delete("/many", protect, requireRole("ADMIN", "MODERATOR"), validateRequest(BulkDeleteSchema as any), logActivity("DELETE_MANY", "Holiday"), deleteMultipleHolidays);
 router.delete("/:id", protect, requireRole("ADMIN", "MODERATOR"), logActivity("DELETE", "Holiday"), deleteHoliday);
 

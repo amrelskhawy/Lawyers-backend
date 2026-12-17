@@ -44,3 +44,8 @@ export const deleteMultipleHolidays = asyncHandler(async (req: Request, res: Res
     const result = await holidaysService.deleteMultipleHolidays(ids);
     res.status(200).json(new AppResponse(true, "HOLIDAYS_DELETED_SUCCESS", result));
 });
+
+export const updateHoliday = asyncHandler(async (req: Request, res: Response) => {
+    const holiday = await holidaysService.updateHoliday(String(req.params.id), req.body);
+    res.status(200).json(new AppResponse(true, "HOLIDAY_UPDATED_SUCCESS", holiday));
+});
