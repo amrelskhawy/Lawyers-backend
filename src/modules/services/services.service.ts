@@ -1,3 +1,4 @@
+import { SERVICE_CATEGORY_IDS, type ServiceCategoryId } from "../../core/constants/service-categories.js";
 import { Prisma } from "@prisma/client";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
@@ -29,7 +30,7 @@ export class ServiceService {
 
         const q = parseListQuery(query, { defaultLimit: 10 });
 
-        const where = q.search
+        const where: Prisma.ServiceWhereInput = q.search
             ? {
                   AND: [
                       {
@@ -43,6 +44,10 @@ export class ServiceService {
                   ],
               }
             : {};
+
+        if (typeof query.categoryId === "string" && SERVICE_CATEGORY_IDS.includes(query.categoryId as ServiceCategoryId)) {
+            where.categoryId = query.categoryId as ServiceCategoryId;
+        }
 
         const orderBy = q.sortBy && ["name_ar", "name_en", "price", "createdAt", "isActive"].includes(q.sortBy)
             ? { [q.sortBy]: q.sortOrder }
@@ -77,6 +82,7 @@ export class ServiceService {
                 description_en: payload.description_en,
                 price: payload.price !== undefined ? new Prisma.Decimal(payload.price) : null,
                 isFree: payload.isFree ?? false,
+                isInstallmentPlans: payload.isInstallmentPlans ?? false,
                 categoryId: payload.categoryId ?? null,
             },
         });
