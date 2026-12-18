@@ -33,6 +33,12 @@ const caseInclude = {
     sessionReceiver: { select: { id: true, name: true } },
     sourceLawyer: { select: { id: true, name: true } },
     createdBy: { select: { id: true, name: true } },
+    // Session reports drive the calendar's "report sent" state for each session.
+    sessionReports: {
+        where: { isDeleted: false },
+        select: { id: true, sessionDate: true, sentToClientAt: true },
+        orderBy: { sessionDate: "desc" },
+    },
 } satisfies Prisma.CaseInclude;
 
 /**
