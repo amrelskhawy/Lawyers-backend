@@ -25,7 +25,7 @@ import type {
 
 const caseInclude = {
     customer: {
-        select: { id: true, fullName: true, email: true, phone: true, caseReportsFolderId: true },
+        select: { id: true, fullName: true, email: true, phone: true, location: true, nationalId: true, nationality: true, caseReportsFolderId: true },
     },
     preferredLawyer: { select: { id: true, name: true } },
     consultant: { select: { id: true, name: true } },

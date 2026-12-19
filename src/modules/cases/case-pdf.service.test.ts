@@ -64,6 +64,15 @@ describe("buildReportContext", () => {
         sessionReceiver: null,
     };
 
+    it("includes the new client information fields", () => {
+        const ctx = buildReportContext({ ...base, customer: {
+            ...base.customer, email: "client@example.com", location: "جدة",
+            nationalId: "1234567890", nationality: "سعودي",
+        } });
+        expect(ctx).toMatchObject({ client_email: "client@example.com", client_location: "جدة",
+            client_national_id: "1234567890", client_nationality: "سعودي" });
+    });
+
     it("uses canonical Hijri session date in the lawyer-form PDF field", () => {
         const ctx = buildReportContext(base);
         expect(ctx.session_date).toBe("15 / 12 / 1447");

@@ -1,0 +1,9 @@
+import { copyFileSync } from 'node:fs';
+
+// Each app deploys independently; keep its local assets identical to the preview's sources.
+const previewStyles = new URL('../../frontend/src/app/layout-dashbord/client-cases/case-report-template/case-report-template.scss', import.meta.url);
+const previewArtwork = new URL('../../frontend/public/assets/dashboard-v2/letterhead/meeting-summary.jpg', import.meta.url);
+const reportViews = new URL('../src/views/cases/', import.meta.url);
+
+copyFileSync(previewStyles, new URL('case-report.css', reportViews));
+copyFileSync(previewArtwork, new URL('meeting-summary.jpg', reportViews));

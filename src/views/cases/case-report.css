@@ -1,0 +1,255 @@
+/* Canonical report styles; run backend/scripts/sync-case-report-design.mjs after edits. */
+.report-shell {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #18133d;
+  font-family: 'Cairo', Tahoma, Arial, sans-serif;
+}
+
+.cf-page, .cf2-page {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  background: var(--case-report-background, url('/assets/dashboard-v2/letterhead/meeting-summary.jpg')) center / 100% 100% no-repeat;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+/* Keep document typography independent of dashboard and browser defaults. */
+.cf-page, .cf2-page {
+  direction: rtl;
+  color: #18133d;
+  font-family: 'Cairo', Tahoma, Arial, sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.cf-page *, .cf2-page *, .cf-page::before, .cf2-page::before {
+  box-sizing: border-box;
+}
+
+.client-content {
+  position: absolute;
+  inset: 18% 4.4% 11%;
+  background: #fff;
+  overflow: hidden;
+}
+
+.client-content::before {
+  content: 'شركة سعد البقمي';
+  position: absolute;
+  writing-mode: vertical-rl;
+  left: -2%;
+  top: 0;
+  font-size: 14cqw;
+  font-weight: 900;
+  color: #f8f8fa;
+  height: 100%;
+}
+
+.client-title {
+  position: absolute;
+  top: 2%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+}
+
+.client-title h2 {
+  margin: 0;
+  font-size: 2.8cqw;
+  line-height: 1.5;
+}
+
+.client-title span {
+  display: inline-block;
+  background: #181039;
+  color: #d5b75f;
+  border-radius: 0 0 .5cqw .5cqw;
+  padding: 0 1cqw;
+  font: bold 1.65cqw / 1.6 Arial, sans-serif;
+}
+
+.client-fields {
+  position: absolute;
+  top: 21%;
+  right: 5%;
+  left: 5%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4cqw 6cqw;
+}
+
+.client-field {
+  min-width: 0;
+  text-align: right;
+}
+
+.client-field b {
+  display: block;
+  font-size: 2cqw;
+  font-weight: 700;
+}
+
+.client-field b::after, .case-description b::after {
+  content: '';
+  display: block;
+  width: 2cqw;
+  height: .6cqw;
+  margin-top: .4cqw;
+  background: #d9bb68;
+}
+
+.client-field span {
+  display: block;
+  min-height: 3.5cqw;
+  border-bottom: 1px dotted #dedee5;
+  font-size: 1.65cqw;
+  overflow-wrap: anywhere;
+}
+
+.case-options {
+  position: absolute;
+  top: 51%;
+  right: 12%;
+  left: 5%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4cqw 2cqw;
+}
+
+.case-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1cqw;
+  font-size: 2.5cqw;
+  white-space: nowrap;
+}
+
+.case-option .box {
+  width: 2cqw;
+  height: 2cqw;
+  border: 1px solid #d9bb68;
+  border-radius: .25cqw;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: bold 1.8cqw Arial;
+  flex-shrink: 0;
+}
+
+.case-option .checked {
+  color: #18133d;
+  background: #f5ecd1;
+}
+
+.case-kind {
+  position: absolute;
+  top: 50%;
+  right: 5%;
+  writing-mode: vertical-rl;
+  padding: 1cqw;
+  background: linear-gradient(90deg, #dbbd6b, #fff);
+  font-size: 2cqw;
+  border-radius: .4cqw;
+}
+
+.case-description {
+  position: absolute;
+  top: 76%;
+  left: 4%;
+  right: 9%;
+  text-align: right;
+}
+
+.case-description b {
+  font-size: 2cqw;
+}
+
+.case-description div {
+  min-height: 4cqw;
+  border-bottom: 1px dotted #dedee5;
+  font-size: 1.8cqw;
+}
+
+.cf2-page .ov {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #18133d;
+  font-size: 1.9cqw;
+  overflow: hidden;
+}
+
+.cf2-receiver {
+  top: 35.8%;
+  left: 63%;
+  width: 22%;
+  height: 2.4%;
+}
+
+.cf2-date {
+  top: 35.8%;
+  left: 12%;
+  width: 22.5%;
+  height: 2.4%;
+}
+
+/* The first rule is at 43.74% of the artwork. Offset the line box so */
+/* its text baseline lands on that rule; each subsequent rule is 5.47cqw apart. */
+.cf2-page .cf2-notes {
+  position: absolute;
+  top: 41.4%;
+  left: 6%;
+  width: 88%;
+  height: 44.6%;
+  padding: 0;
+  box-sizing: border-box;
+  direction: rtl;
+  text-align: right;
+  font-family: Arial, Tahoma, sans-serif;
+  font-size: 1.7cqw;
+  line-height: 5.47cqw;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+
+.cf2-page .cf2-notes-add {
+  top: 41.4%;
+  height: 44.6%;
+}
+
+.cf-measure-host {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 794px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media print {
+  .report-shell {
+    display: block;
+    overflow: visible;
+  }
+  .cf-page, .cf2-page {
+    width: 210mm;
+    height: 297mm;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .cf-page:last-child, .cf2-page:last-child {
+    break-after: auto;
+  }
+  .cf-measure-host {
+    display: none;
+  }
+}
