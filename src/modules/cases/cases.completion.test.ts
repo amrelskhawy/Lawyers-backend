@@ -111,7 +111,7 @@ describe("CasesService.setCompletion outstanding-balance WhatsApp", () => {
 
         const res: any = await cases.setCompletion("c1", true, "u1", "ADMIN");
 
-        expect(sendMessageMock).toHaveBeenCalledTimes(1);
+        expect(sendMessageMock).toHaveBeenCalledTimes(2);
         const [phone, message] = sendMessageMock.mock.calls[0]!;
         expect(phone).toBe("966511111111");
         expect(message).toContain("عزيزي العميل / عمرو السخاوي");
@@ -160,7 +160,7 @@ describe("CasesService.setCompletion outstanding-balance WhatsApp", () => {
         expect(res.balanceNotification.remaining).toBe(2500);
     });
 
-    it("sends nothing when the case is fully paid", async () => {
+    it("sends only the status update when the case is fully paid", async () => {
         prismaMock.lawyerFeesContract.findMany.mockResolvedValue([
             {
                 clientName: null,
@@ -172,7 +172,9 @@ describe("CasesService.setCompletion outstanding-balance WhatsApp", () => {
 
         const res: any = await cases.setCompletion("c1", true, "u1", "ADMIN");
 
-        expect(sendMessageMock).not.toHaveBeenCalled();
+        expect(sendMessageMock).toHaveBeenCalledOnce();
+        expect(sendMessageMock).toHaveBeenCalledWith("966500000000", expect.stringContaining("حالة القضية"));
+        expect(res.customerNotification).toEqual({ status: "sent" });
         expect(res.balanceNotification).toMatchObject({ sent: false, skippedReason: "NO_BALANCE" });
     });
 
@@ -188,14 +190,19 @@ describe("CasesService.setCompletion outstanding-balance WhatsApp", () => {
         expect(res.balanceNotification).toMatchObject({ sent: false, error: "WAAPI down" });
     });
 
-    it("does not message the client when the case is reopened", async () => {
+    it("notifies reopening without sending an outstanding-balance reminder", async () => {
+        prismaMock.case.findUnique.mockResolvedValue({ ...openCase(), completedAt: new Date() });
+        prismaMock.case.update.mockResolvedValue({ id: "c1", completedAt: null,
+            customer: { phone: "966500000000", fullName: "عميل السجل" } });
         prismaMock.lawyerFeesContract.findMany.mockResolvedValue([
             { clientName: null, clientPhone: "966511111111", totalFees: "1000", payments: [] },
         ]);
 
         await cases.setCompletion("c1", false, "u1", "ADMIN");
 
-        expect(sendMessageMock).not.toHaveBeenCalled();
+        expect(sendMessageMock).toHaveBeenCalledOnce();
+        expect(sendMessageMock.mock.calls[0][1]).toContain("مكتملة ← قيد المتابعة");
+        expect(prismaMock.lawyerFeesContract.findMany).not.toHaveBeenCalled();
     });
 });
 

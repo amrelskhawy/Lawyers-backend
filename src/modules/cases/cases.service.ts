@@ -9,7 +9,7 @@ import { buildOutstandingBalanceMessage } from "./cases.messages.js";
 import { round2, sumAmounts, toAmount } from "../../core/utils/money.js";
 import { hijriToGregorian, hijriMonthRange } from "../../core/utils/hijri.js";
 import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
-import type { CaseType, CaseDegree } from "@prisma/client";
+import type { Case, CaseType, CaseDegree } from "@prisma/client";
 import { scheduleSessionReminders, cancelSessionReminders } from "../reminders/reminders.scheduler.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import type {
@@ -23,6 +23,7 @@ import type {
     SetStandInPayload,
 } from "./cases.validator.js";
 import { getReportCoverUpdatedAt } from "../../core/services/reports/report-cover.js";
+import { notifyCaseStatusChange } from "./case-status-notification.js";
 
 const caseInclude = {
     customer: {
@@ -455,6 +456,14 @@ export class CasesService {
             include: caseInclude,
         });
     }
+
+    private async updateCaseStatus(existing: Case, changes: Prisma.CaseUpdateInput) {
+        const updated = await prisma.case.update({
+            where: { id: existing.id }, data: changes, include: caseInclude,
+        });
+        return notifyCaseStatusChange(existing, updated);
+    }
+
     async update(id: string, payload: UpdateCasePayload, updatedById: string, updaterRole: string) {
         const existing = await prisma.case.findUnique({ where: { id } });
         if (!existing || existing.isDeleted) {
@@ -477,6 +486,10 @@ export class CasesService {
             data.customer = { connect: { id: payload.customerId } };
         }
         if (payload.caseType !== undefined) data.caseType = payload.caseType;
+        if (payload.caseDegree !== undefined) {
+            data.caseDegree = payload.caseDegree;
+            if (payload.caseDegree !== "OTHER") data.otherDegreeText = null;
+        }
         if (payload.otherCaseType !== undefined) data.otherCaseType = payload.otherCaseType;
         if (payload.caseDate !== undefined) data.caseDate = new Date(payload.caseDate);
         if (payload.hijriDate !== undefined) data.hijriDate = payload.hijriDate;
@@ -513,11 +526,7 @@ export class CasesService {
 
         data.updatedBy = { connect: { id: updatedById } };
 
-        return prisma.case.update({
-            where: { id },
-            data,
-            include: caseInclude,
-        });
+        return this.updateCaseStatus(existing, data);
     }
 
     async assign(caseId: string, payload: AssignCasePayload, assignedById: string) {
@@ -558,11 +567,7 @@ export class CasesService {
                     assignmentRejectionReason: null,
                 };
 
-        return prisma.case.update({
-            where: { id: caseId },
-            data: { ...data, updatedBy: { connect: { id: assignedById } } },
-            include: caseInclude,
-        });
+        return this.updateCaseStatus(existing, { ...data, updatedBy: { connect: { id: assignedById } } });
     }
 
     async acceptAssignment(caseId: string, userId: string, role: string) {
@@ -584,11 +589,7 @@ export class CasesService {
                 ? { consultantAssignmentStatus: "ACCEPTED" }
                 : { assignmentStatus: "ACCEPTED" };
 
-        return prisma.case.update({
-            where: { id: caseId },
-            data: { ...data, updatedBy: { connect: { id: userId } } },
-            include: caseInclude,
-        });
+        return this.updateCaseStatus(existing, { ...data, updatedBy: { connect: { id: userId } } });
     }
 
     async rejectAssignment(caseId: string, userId: string, reason: string, role: string) {
@@ -625,11 +626,7 @@ export class CasesService {
                     wantsSpecificLawyer: false,
                 };
 
-        return prisma.case.update({
-            where: { id: caseId },
-            data: { ...data, updatedBy: { connect: { id: userId } } },
-            include: caseInclude,
-        });
+        return this.updateCaseStatus(existing, { ...data, updatedBy: { connect: { id: userId } } });
     }
 
     /**
@@ -717,15 +714,10 @@ export class CasesService {
                     wantsSpecificLawyer: false,
                 };
 
-        return prisma.case.update({
-            where: { id: caseId },
-            // Emptying a slot leaves nobody to stand in for.
-            data: {
-                ...data,
-                ...clearStandIn(kind),
-                updatedBy: { connect: { id: unassignedById } },
-            },
-            include: caseInclude,
+        return this.updateCaseStatus(existing, {
+            ...data,
+            ...clearStandIn(kind),
+            updatedBy: { connect: { id: unassignedById } },
         });
     }
 
@@ -937,7 +929,7 @@ export class CasesService {
             });
         });
 
-        if (!completed) return updated;
+        if (!completed) return notifyCaseStatusChange(existing, updated);
 
         // Runs after the commit and never rethrows — the case is already closed,
         // and a WhatsApp/WAAPI failure must not turn that into a failed request.
@@ -951,7 +943,8 @@ export class CasesService {
             error: e?.message ?? "balance lookup failed",
         }) satisfies BalanceNotification);
 
-        return { ...updated, balanceNotification };
+        const notified = await notifyCaseStatusChange(existing, updated);
+        return { ...notified, balanceNotification };
     }
 
     /**
@@ -974,14 +967,10 @@ export class CasesService {
             }
         }
 
-        return prisma.case.update({
-            where: { id: caseId },
-            data: {
-                caseDegree: payload.caseDegree,
-                otherDegreeText: payload.caseDegree === "OTHER" ? (payload.otherDegreeText ?? null) : null,
-                updatedBy: { connect: { id: userId } },
-            },
-            include: caseInclude,
+        return this.updateCaseStatus(existing, {
+            caseDegree: payload.caseDegree,
+            otherDegreeText: payload.caseDegree === "OTHER" ? (payload.otherDegreeText ?? null) : null,
+            updatedBy: { connect: { id: userId } },
         });
     }
 
@@ -1005,13 +994,9 @@ export class CasesService {
             }
         }
 
-        return prisma.case.update({
-            where: { id: caseId },
-            data: {
-                caseStage: payload.caseStage,
-                updatedBy: { connect: { id: userId } },
-            },
-            include: caseInclude,
+        return this.updateCaseStatus(existing, {
+            caseStage: payload.caseStage,
+            updatedBy: { connect: { id: userId } },
         });
     }
 

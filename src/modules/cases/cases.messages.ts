@@ -38,3 +38,19 @@ export function buildOutstandingBalanceMessage(
 
 ملاحظة: هذه رسالة آلية وتم إرسالها بشكل آلي من نظام التشغيل الداخلي، وفي حال تم سداد المبلغ المستحق مؤخرًا أو كانت هناك أي إتفاقات أُخرى ،يرجى تجاهل هذه الرسالة .. مع خالص شكرنا وتقديرنا.`;
 }
+
+export function buildCaseStatusChangeMessage(update: {
+    customerName?: string | null;
+    caseReference: string;
+    changes: string[];
+}): string {
+    const greeting = update.customerName?.trim() ? `عزيزي العميل / ${update.customerName.trim()}` : "عزيزي العميل:";
+    return `${greeting}
+
+شركة سعد البقمي للمحاماة والاستشارات القانونية
+نفيدكم بتحديث حالة القضية رقم ${update.caseReference}:
+
+${update.changes.join("\n")}
+
+هذه رسالة آلية لإبقائكم على اطلاع بمستجدات قضيتكم. لأي استفسار يسعدنا تواصلكم مع المكتب.`;
+}
