@@ -1,6 +1,6 @@
 import type { Case, CaseAssignmentStatus, CaseDegree, CaseStage } from "@prisma/client";
 import { sendWhatsAppMessage } from "../../core/services/waapi/waapi.service.js";
-import { buildCaseStatusChangeMessage } from "./cases.messages.js";
+import { buildCaseStageMessage, buildCaseStatusChangeMessage } from "./cases.messages.js";
 
 type StatusSnapshot = Pick<Case, "id" | "caseNumber" | "caseStage" | "caseDegree" | "otherDegreeText" |
     "completedAt" | "isRealCustomer" | "assignmentStatus" | "consultantAssignmentStatus">;
@@ -44,16 +44,25 @@ async function deliverStatusNotification(phone: string, message: string): Promis
     }
 }
 
+function statusNotificationMessage(previous: StatusSnapshot, updated: CustomerCaseStatus, changes: string[]): string {
+    if (updated.caseStage && previous.caseStage !== updated.caseStage) {
+        const otherChanges = caseStatusChanges({ ...previous, caseStage: updated.caseStage }, updated);
+        const details = otherChanges.length ? `\n\nتحديثات أخرى:\n${otherChanges.join("\n")}` : "";
+        return `${buildCaseStageMessage(updated.caseStage)}${details}`;
+    }
+    return buildCaseStatusChangeMessage({
+        customerName: updated.customer?.fullName,
+        caseReference: updated.caseNumber?.trim() || updated.id.slice(0, 8),
+        changes,
+    });
+}
+
 export async function notifyCaseStatusChange<T extends CustomerCaseStatus>(previous: StatusSnapshot, updated: T)
     : Promise<T & { customerNotification?: CustomerStatusNotification }> {
     const changes = caseStatusChanges(previous, updated);
     if (!changes.length) return updated;
     const phone = updated.customer?.phone?.trim();
     if (!phone) return { ...updated, customerNotification: { status: "no_phone" } };
-    const message = buildCaseStatusChangeMessage({
-        customerName: updated.customer?.fullName,
-        caseReference: updated.caseNumber?.trim() || updated.id.slice(0, 8),
-        changes,
-    });
+    const message = statusNotificationMessage(previous, updated, changes);
     return { ...updated, customerNotification: await deliverStatusNotification(phone, message) };
 }

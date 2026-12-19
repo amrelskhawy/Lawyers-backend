@@ -24,7 +24,12 @@ describe("customer case-status notifications", () => {
         it(`notifies the case customer when ${Object.keys(change)[0]} changes`, async () => {
             const updated = await notifyCaseStatusChange(statusCase(), statusCase(change));
             expect(sendWhatsAppMessage).toHaveBeenCalledOnce();
-            expect(sendWhatsAppMessage).toHaveBeenCalledWith("966500123456", expect.stringContaining("12345"));
+            expect(sendWhatsAppMessage).toHaveBeenCalledWith("966500123456", expect.any(String));
+            if (change.caseStage) {
+                expect(sendWhatsAppMessage.mock.calls[0][1]).toContain("نفيدكم بأن القضية في مرحلة التماس إعادة النظر");
+            } else {
+                expect(sendWhatsAppMessage.mock.calls[0][1]).toContain("12345");
+            }
             expect(updated.customerNotification).toEqual({ status: "sent" });
         });
     }
