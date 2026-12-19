@@ -16,6 +16,19 @@ function toDataUrl(mimeType: string, buffer: Buffer): string {
     return `data:${mimeType};base64,${buffer.toString("base64")}`;
 }
 
+// Uploaded images are immutable; share downloads and evict failures so later calls can retry.
+const imageCache = new Map<string, Promise<string>>();
+
+function signatureImageDataUrl(row: { driveFileId: string; mimeType: string }): Promise<string> {
+    let cached = imageCache.get(row.driveFileId);
+    if (!cached) {
+        cached = driveService.downloadFile(row.driveFileId).then((buffer) => toDataUrl(row.mimeType, buffer));
+        imageCache.set(row.driveFileId, cached);
+        cached.catch(() => imageCache.delete(row.driveFileId));
+    }
+    return cached;
+}
+
 export class SignatureService {
     /**
      * List all saved signatures (shared app-wide), each with its image inlined
@@ -31,11 +44,10 @@ export class SignatureService {
         const results = await Promise.all(
             rows.map(async (row) => {
                 try {
-                    const buffer = await driveService.downloadFile(row.driveFileId);
                     return {
                         id: row.id,
                         fileName: row.fileName,
-                        dataUrl: toDataUrl(row.mimeType, buffer),
+                        dataUrl: await signatureImageDataUrl(row),
                         createdAt: row.createdAt,
                     };
                 } catch (err) {
@@ -87,6 +99,7 @@ export class SignatureService {
             throw new AppResponse(false, "SIGNATURE_NOT_FOUND", null, 404);
         }
 
+        imageCache.delete(row.driveFileId);
         // Best-effort Drive cleanup — never block the row delete on it.
         await driveService.deleteFile(row.driveFileId).catch((err) => {
             console.error("Signature Drive delete failed (non-blocking):", err);
