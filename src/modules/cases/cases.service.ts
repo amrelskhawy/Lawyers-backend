@@ -18,6 +18,7 @@ import type {
     AssignCasePayload,
     SetSessionDatePayload,
     SetCaseDegreePayload,
+    SetCaseStagePayload,
     SetCourtInfoPayload,
     SetStandInPayload,
 } from "./cases.validator.js";
@@ -977,6 +978,36 @@ export class CasesService {
             data: {
                 caseDegree: payload.caseDegree,
                 otherDegreeText: payload.caseDegree === "OTHER" ? (payload.otherDegreeText ?? null) : null,
+                updatedBy: { connect: { id: userId } },
+            },
+            include: caseInclude,
+        });
+    }
+
+    /**
+     * Set the case's stage (مرحلة القضية). Same access rule as the degree:
+     * lawyers/consultants only for cases assigned to them; staff always.
+     */
+    async setStage(
+        caseId: string,
+        payload: SetCaseStagePayload,
+        userId: string,
+        userRole: string,
+    ) {
+        const existing = await prisma.case.findUnique({ where: { id: caseId } });
+        if (!existing || existing.isDeleted) {
+            throw new AppResponse(false, "CASE_NOT_FOUND", null, 404);
+        }
+        if (userRole === "LAWYER" || userRole === "CONSULTANT") {
+            if (!isCaseWorker(existing, userId, kindFromRole(userRole))) {
+                throw new AppResponse(false, "CASE_NOT_ASSIGNED_TO_YOU", null, 403);
+            }
+        }
+
+        return prisma.case.update({
+            where: { id: caseId },
+            data: {
+                caseStage: payload.caseStage,
                 updatedBy: { connect: { id: userId } },
             },
             include: caseInclude,

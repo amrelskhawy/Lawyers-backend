@@ -149,6 +149,23 @@ export type AssignmentKind = z.infer<typeof AssignmentKindEnum>;
 export type RejectAssignmentPayload = z.infer<typeof RejectAssignmentSchema>;
 export type SetSessionDatePayload = z.infer<typeof SetSessionDateSchema>;
 export type SetCaseDegreePayload = z.infer<typeof SetCaseDegreeSchema>;
+
+const CaseStageEnum = z.enum([
+    "FILE_REVIEW",
+    "FILED",
+    "UNDER_REVIEW",
+    "ACCEPTED",
+    "FIRST_INSTANCE",
+    "APPEAL",
+    "CASSATION",
+    "RETRIAL",
+    "ENFORCEMENT",
+    "ENFORCEMENT_ACCEPTED",
+]);
+
+// Set the case stage (مرحلة القضية) — from the reminders dialog.
+export const SetCaseStageSchema = z.object({ caseStage: CaseStageEnum }).strict();
+export type SetCaseStagePayload = z.infer<typeof SetCaseStageSchema>;
 export type SetCourtInfoPayload = z.infer<typeof SetCourtInfoSchema>;
 
 export const validateCreateCase = (req: Request, res: Response, next: NextFunction) => {
@@ -230,6 +247,17 @@ export const validateSetSessionDate = (req: Request, res: Response, next: NextFu
 
 export const validateSetCompletion = (req: Request, res: Response, next: NextFunction) => {
     const result = SetCompletionSchema.safeParse(req.body);
+    if (!result.success) {
+        return res
+            .status(400)
+            .json(new AppResponse(false, "VALIDATION_ERROR", result.error.format(), 400));
+    }
+    req.body = result.data;
+    next();
+};
+
+export const validateSetCaseStage = (req: Request, res: Response, next: NextFunction) => {
+    const result = SetCaseStageSchema.safeParse(req.body);
     if (!result.success) {
         return res
             .status(400)

@@ -389,6 +389,20 @@ enum CaseDegree {
   OTHER
 }
 
+/// Where the case stands in its proceedings (مرحلة القضية).
+enum CaseStage {
+  FILE_REVIEW
+  FILED
+  UNDER_REVIEW
+  ACCEPTED
+  FIRST_INSTANCE
+  APPEAL
+  CASSATION
+  RETRIAL
+  ENFORCEMENT
+  ENFORCEMENT_ACCEPTED
+}
+
 model Case {
   id String @id @default(uuid())
 
@@ -399,6 +413,7 @@ model Case {
   otherCaseType   String?
   caseDegree      CaseDegree?
   otherDegreeText String?
+  caseStage       CaseStage?
   caseDate        DateTime
   hijriDate       String?
   agencyNumber    String?

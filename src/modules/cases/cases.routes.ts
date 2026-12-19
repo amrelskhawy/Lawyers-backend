@@ -17,6 +17,7 @@ import {
     reportCaseNoSessionDate,
     setCaseCompletion,
     setCaseDegree,
+    setCaseStage,
     setCaseCourtInfo,
     generateCasePdf,
     sendCaseToClient,
@@ -33,6 +34,7 @@ import {
     validateSetSessionDate,
     validateSetCompletion,
     validateSetCaseDegree,
+    validateSetCaseStage,
     validateSetCourtInfo,
 } from "./cases.validator.js";
 
@@ -166,6 +168,16 @@ router.patch(
     validateSetCaseDegree,
     logActivity("SET_CASE_DEGREE", "Case"),
     setCaseDegree,
+);
+
+// Set the case stage (مرحلة القضية) — from the reminders dialog
+router.patch(
+    "/:id/stage",
+    protect,
+    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    validateSetCaseStage,
+    logActivity("SET_CASE_STAGE", "Case"),
+    setCaseStage,
 );
 
 // Set the court + case number (المحكمة / رقم القضية) — from the reminders dialog

@@ -180,6 +180,16 @@ export const setCaseDegree = asyncHandler(async (req: AuthRequest, res: Response
     res.status(200).json(new AppResponse(true, "CASE_DEGREE_SET_SUCCESS", data));
 });
 
+export const setCaseStage = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const data = await cases.setStage(
+        req.params.id as string,
+        req.body,
+        req.user.id,
+        req.user.role,
+    );
+    res.status(200).json(new AppResponse(true, "CASE_STAGE_SET_SUCCESS", data));
+});
+
 export const setCaseCourtInfo = asyncHandler(async (req: AuthRequest, res: Response) => {
     const data = await cases.setCourtInfo(
         req.params.id as string,

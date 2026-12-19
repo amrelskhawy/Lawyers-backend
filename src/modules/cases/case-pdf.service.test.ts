@@ -8,6 +8,7 @@ describe("buildReportContext", () => {
         caseType: "LABOR" as const,
         otherCaseType: null,
         caseDegree: null,
+        caseStage: null,
         caseDate: new Date("2026-03-15T12:00:00.000Z"),
         hijriDate: null,
         agencyNumber: "123",
