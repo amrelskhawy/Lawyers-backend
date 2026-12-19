@@ -104,6 +104,41 @@ describe("SigningDocumentService.create", () => {
 
         await expect(service.create("cust1", pdf, "u1")).rejects.toMatchObject({ message: "CUSTOMER_NOT_FOUND" });
     });
+
+    it("signs a document with no client yet, stored under the case-reports root", async () => {
+        process.env.GOOGLE_DRIVE_CASE_REPORTS_FOLDER_ID = "root-folder";
+        prismaMock.signingDocument.create.mockResolvedValue({ id: "d2" });
+
+        await service.create(null, pdf, "u1");
+
+        expect(prismaMock.customer.findUnique).not.toHaveBeenCalled();
+        expect(ensureCustomerFolder).not.toHaveBeenCalled();
+        expect(uploadBuffer).toHaveBeenCalledWith("contract.pdf", pdf.buffer, "root-folder", "application/pdf");
+        expect(prismaMock.signingDocument.create.mock.calls[0][0].data).toMatchObject({ customerId: null });
+    });
+});
+
+describe("SigningDocumentService.assignCustomer", () => {
+    it("assigns a saved document after validating the chosen client", async () => {
+        prismaMock.signingDocument.findUnique.mockResolvedValue({ ...stored, customerId: null });
+        prismaMock.customer.findUnique.mockResolvedValue({ isDeleted: false });
+        prismaMock.signingDocument.update.mockResolvedValue(stored);
+
+        await service.assignCustomer("d1", "cust1");
+
+        expect(prismaMock.signingDocument.update).toHaveBeenCalledWith(expect.objectContaining({
+            where: { id: "d1" }, data: { customerId: "cust1" },
+        }));
+        expect(uploadBuffer).not.toHaveBeenCalled();
+    });
+
+    it("rejects a deleted client without changing the document", async () => {
+        prismaMock.signingDocument.findUnique.mockResolvedValue(stored);
+        prismaMock.customer.findUnique.mockResolvedValue({ isDeleted: true });
+
+        await expect(service.assignCustomer("d1", "deleted")).rejects.toMatchObject({ message: "CUSTOMER_NOT_FOUND" });
+        expect(prismaMock.signingDocument.update).not.toHaveBeenCalled();
+    });
 });
 
 describe("SigningDocumentService.attachSigned", () => {
@@ -121,6 +156,13 @@ describe("SigningDocumentService.attachSigned", () => {
 });
 
 describe("SigningDocumentService.send", () => {
+    it("refuses to send a document that has no client yet", async () => {
+        prismaMock.signingDocument.findUnique.mockResolvedValue({ ...stored, customerId: null });
+
+        await expect(service.send("d1", "whatsapp")).rejects.toMatchObject({ message: "SIGNING_DOCUMENT_NEEDS_CUSTOMER" });
+        expect(sendDocument).not.toHaveBeenCalled();
+    });
+
     it("sends the original from Drive and records the channel", async () => {
         prismaMock.signingDocument.findUnique.mockResolvedValue(stored);
         downloadFile.mockResolvedValue(Buffer.from("pdf"));

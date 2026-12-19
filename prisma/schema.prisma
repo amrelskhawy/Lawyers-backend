@@ -552,9 +552,10 @@ enum SigningDocumentChannel {
 /// A document sent to a client for signature: the original and, once the client
 /// returns it, the signed copy. Both files live in the client's Drive folder.
 model SigningDocument {
-  id         String   @id @default(uuid())
-  customerId String
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  id         String    @id @default(uuid())
+  /// Optional: a document can be signed before a client is chosen; a client is required only to send it.
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   originalName    String
   originalMime    String

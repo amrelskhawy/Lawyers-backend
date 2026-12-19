@@ -10,6 +10,7 @@ import {
     getSigningDocument,
     listSigningDocuments,
     replaceSigningOriginal,
+    assignSigningCustomer,
     sendSigningDocument,
 } from "./signing-documents.controller.js";
 
@@ -25,6 +26,7 @@ router.get("/:id", getSigningDocument);
 router.get("/:id/file", downloadSigningFile);
 router.put("/:id/original", upload.single("file"), logActivity("UPDATE", "SigningDocument"), replaceSigningOriginal);
 router.post("/:id/signed", upload.single("file"), logActivity("UPLOAD_SIGNED", "SigningDocument"), attachSignedCopy);
+router.patch("/:id/customer", logActivity("UPDATE", "SigningDocument"), assignSigningCustomer);
 router.post("/:id/send", logActivity("SEND", "SigningDocument"), sendSigningDocument);
 router.delete("/:id", logActivity("DELETE", "SigningDocument"), deleteSigningDocument);
 

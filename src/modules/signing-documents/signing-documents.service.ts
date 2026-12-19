@@ -61,6 +61,13 @@ const DOCUMENT_SELECT = {
 
 const customers = new CustomerService();
 
+/** Documents without a client are stored directly under the case-reports root folder. */
+function unassignedSigningFolderId(): string {
+    const rootFolderId = process.env.GOOGLE_DRIVE_CASE_REPORTS_FOLDER_ID;
+    if (!rootFolderId) throw new AppResponse(false, "CASE_REPORTS_FOLDER_NOT_CONFIGURED", null, 500);
+    return rootFolderId;
+}
+
 export class SigningDocumentService {
     /** One page of documents, with the all / pending / signed counts for the same filters. */
     async list(opts: SigningListOptions) {
@@ -91,9 +98,9 @@ export class SigningDocumentService {
         return doc;
     }
 
-    async create(customerId: string, file: UploadedFile, sentById: string) {
-        const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { isDeleted: true } });
-        if (!customer || customer.isDeleted) throw new AppResponse(false, "CUSTOMER_NOT_FOUND", null, 404);
+    /** Creates a document; the client is optional here and is only required to send it. */
+    async create(customerId: string | null, file: UploadedFile, sentById: string) {
+        if (customerId) await this.assertCustomer(customerId);
         const original = await this.store(customerId, file);
         return prisma.signingDocument.create({
             data: {
@@ -104,6 +111,17 @@ export class SigningDocumentService {
                 originalSize: original.size,
                 originalDriveId: original.driveId,
             },
+            select: DOCUMENT_SELECT,
+        });
+    }
+
+    /** Chooses the client a document belongs to; required before it can be sent. */
+    async assignCustomer(id: string, customerId: string) {
+        await this.find(id);
+        await this.assertCustomer(customerId);
+        return prisma.signingDocument.update({
+            where: { id },
+            data: { customerId },
             select: DOCUMENT_SELECT,
         });
     }
@@ -148,6 +166,7 @@ export class SigningDocumentService {
     /** Sends the original to the client by WhatsApp or email and records how it went out. */
     async send(id: string, channel: SendChannel) {
         const doc = await this.find(id);
+        if (!doc.customerId) throw new AppResponse(false, "SIGNING_DOCUMENT_NEEDS_CUSTOMER", null, 400);
         const buffer = await driveService.downloadFile(doc.originalDriveId);
         await customers.sendDocument(
             doc.customerId,
@@ -212,13 +231,21 @@ export class SigningDocumentService {
         });
     }
 
-    /** Uploads a file to the client's Drive folder. */
-    private async store(customerId: string, file: UploadedFile) {
+    private async assertCustomer(customerId: string) {
+        const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { isDeleted: true } });
+        if (!customer || customer.isDeleted) throw new AppResponse(false, "CUSTOMER_NOT_FOUND", null, 404);
+    }
+
+    /**
+     * Uploads a file to the client's Drive folder, or to the case-reports root
+     * when the document has no client yet.
+     */
+    private async store(customerId: string | null, file: UploadedFile) {
         const name = fixFileNameEncoding(file.originalname);
         if (!SIGNING_DOCUMENT_EXTENSIONS.includes(fileExtension(name))) {
             throw new AppResponse(false, "SIGNING_DOCUMENT_UNSUPPORTED_TYPE", { allowed: SIGNING_DOCUMENT_EXTENSIONS }, 400);
         }
-        const folderId = await ensureCustomerFolder(customerId);
+        const folderId = customerId ? await ensureCustomerFolder(customerId) : unassignedSigningFolderId();
         const uploaded = await driveService.uploadBuffer(name, file.buffer, folderId, file.mimetype);
         if (!uploaded.id) throw new AppResponse(false, "DRIVE_UPLOAD_FAILED", null, 500);
         return { name, mime: file.mimetype, size: file.size, driveId: uploaded.id };

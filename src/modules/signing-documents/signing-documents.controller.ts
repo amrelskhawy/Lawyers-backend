@@ -43,8 +43,7 @@ export const getSigningDocument = asyncHandler(async (req: AuthRequest, res: Res
 });
 
 export const createSigningDocument = asyncHandler(async (req: AuthRequest, res: Response) => {
-    const customerId = typeof req.body?.customerId === "string" ? req.body.customerId : "";
-    if (!customerId) throw new AppResponse(false, "CUSTOMER_REQUIRED", null, 400);
+    const customerId = typeof req.body?.customerId === "string" && req.body.customerId ? req.body.customerId : null;
     const data = await service.create(customerId, requireFile(req), req.user.id);
     res.status(201).json(new AppResponse(true, "SIGNING_DOCUMENT_CREATED", data));
 });
@@ -57,6 +56,13 @@ export const replaceSigningOriginal = asyncHandler(async (req: AuthRequest, res:
 export const attachSignedCopy = asyncHandler(async (req: AuthRequest, res: Response) => {
     const data = await service.attachSigned(idOf(req), requireFile(req));
     res.status(200).json(new AppResponse(true, "SIGNED_COPY_UPLOADED", data));
+});
+
+export const assignSigningCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const customerId = typeof req.body?.customerId === "string" ? req.body.customerId : "";
+    if (!customerId) throw new AppResponse(false, "CUSTOMER_REQUIRED", null, 400);
+    const data = await service.assignCustomer(idOf(req), customerId);
+    res.status(200).json(new AppResponse(true, "SIGNING_DOCUMENT_CUSTOMER_SET", data));
 });
 
 export const sendSigningDocument = asyncHandler(async (req: AuthRequest, res: Response) => {
