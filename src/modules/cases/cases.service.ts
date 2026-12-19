@@ -4,7 +4,7 @@ import { AppResponse } from "../../core/utils/AppResponse.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { sendEmailWithTemplate } from "../../core/utils/email.js";
 import { sendWhatsAppFile, sendWhatsAppMessage } from "../../core/services/waapi/waapi.service.js";
-import { renderCaseReportPdf } from "./case-pdf.service.js";
+import { getCaseReportDesignUpdatedAt, renderCaseReportPdf } from "./case-pdf.service.js";
 import { buildOutstandingBalanceMessage } from "./cases.messages.js";
 import { round2, sumAmounts, toAmount } from "../../core/utils/money.js";
 import { hijriToGregorian, hijriMonthRange } from "../../core/utils/hijri.js";
@@ -1066,7 +1066,8 @@ export class CasesService {
      * skip the expensive render+upload and reuse the existing file.
      */
     private isReportFresh(c: { reportFileId: string | null; reportGeneratedAt: Date | null; updatedAt: Date }): boolean {
-        return !!c.reportFileId && !!c.reportGeneratedAt && c.updatedAt <= c.reportGeneratedAt;
+        return !!c.reportFileId && !!c.reportGeneratedAt && c.updatedAt <= c.reportGeneratedAt
+            && getCaseReportDesignUpdatedAt() <= c.reportGeneratedAt;
     }
 
     private async deleteOldReportFile(fileId: string | null) {
