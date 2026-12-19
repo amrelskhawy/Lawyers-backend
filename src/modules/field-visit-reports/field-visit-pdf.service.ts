@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import Handlebars from "handlebars";
 import puppeteer from "puppeteer";
 import type { FieldVisitReport } from "@prisma/client";
+import { prependReportCover } from "../../core/services/reports/report-cover.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,7 +70,7 @@ export async function renderFieldVisitReportPdf(r: FieldVisitReport): Promise<Bu
             margin: { top: "0", right: "0", bottom: "0", left: "0" },
         });
 
-        return Buffer.from(pdf);
+        return await prependReportCover(pdf);
     } finally {
         await browser.close();
         try { fs.unlinkSync(tmpHtml); } catch { /* ignore */ }

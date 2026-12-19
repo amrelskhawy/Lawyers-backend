@@ -9,6 +9,7 @@ import {
     SESSION_REPORT_BRANDING,
     SESSION_REPORT_CLOSING_NOTE,
 } from "./session-reports.constants.js";
+import { prependReportCover } from "../../core/services/reports/report-cover.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -132,7 +133,7 @@ export async function renderSessionReportPdf(
             margin: { top: "0", right: "0", bottom: "0", left: "0" },
         });
 
-        return Buffer.from(pdf);
+        return await prependReportCover(pdf);
     } finally {
         await browser.close();
         try { fs.unlinkSync(tmpHtml); } catch { /* ignore */ }

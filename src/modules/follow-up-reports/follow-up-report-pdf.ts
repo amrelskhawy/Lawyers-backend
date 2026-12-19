@@ -1,5 +1,6 @@
 import Handlebars from 'handlebars';
 import puppeteer from 'puppeteer';
+import { prependReportCover } from "../../core/services/reports/report-cover.js";
 
 export function followUpHtml(report: { content: string; createdAt: Date; case: { caseNumber: string | null; customer: { fullName: string } } }) {
     return Handlebars.compile(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير متابعة دورية</title><style>
@@ -18,6 +19,6 @@ export async function renderFollowUpPdf(report: Parameters<typeof followUpHtml>[
         const page = await browser.newPage();
         await page.setContent(followUpHtml(report), { waitUntil: 'domcontentloaded' });
         await page.evaluate(async () => { await document.fonts.ready; });
-        return Buffer.from(await page.pdf({ format: 'A4', printBackground: true }));
+        return await prependReportCover(await page.pdf({ format: 'A4', printBackground: true }));
     } finally { await browser.close(); }
 }

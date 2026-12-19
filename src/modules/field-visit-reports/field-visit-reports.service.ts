@@ -8,6 +8,7 @@ import { sendWhatsAppFile } from "../../core/services/waapi/waapi.service.js";
 import type { SendChannel } from "../../core/utils/send-channel.js";
 import { renderFieldVisitReportPdf } from "./field-visit-pdf.service.js";
 import type { UpdateFieldVisitReportPayload } from "./field-visit-reports.validator.js";
+import { getReportCoverUpdatedAt } from "../../core/services/reports/report-cover.js";
 
 // Same wording for WhatsApp caption and email body.
 const INTRO_TEXT = `السلام عليكم ورحمة الله وبركاته...
@@ -107,7 +108,8 @@ export class FieldVisitReportsService {
         reportGeneratedAt: Date | null;
         updatedAt: Date;
     }): boolean {
-        return !!r.reportFileId && !!r.reportGeneratedAt && r.updatedAt <= r.reportGeneratedAt;
+        return !!r.reportFileId && !!r.reportGeneratedAt && r.updatedAt <= r.reportGeneratedAt
+            && getReportCoverUpdatedAt() <= r.reportGeneratedAt;
     }
 
     private async deleteOldReportFile(fileId: string | null) {

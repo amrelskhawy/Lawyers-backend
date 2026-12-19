@@ -7,3 +7,6 @@ const reportViews = new URL('../src/views/cases/', import.meta.url);
 
 copyFileSync(previewStyles, new URL('case-report.css', reportViews));
 copyFileSync(previewArtwork, new URL('meeting-summary.jpg', reportViews));
+
+copyFileSync(new URL('../../frontend/public/assets/dashboard-v2/letterhead/case-cover.jpg', import.meta.url),
+  new URL('../src/views/shared/report-cover.jpg', import.meta.url));

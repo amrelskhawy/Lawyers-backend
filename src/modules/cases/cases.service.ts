@@ -22,6 +22,7 @@ import type {
     SetCourtInfoPayload,
     SetStandInPayload,
 } from "./cases.validator.js";
+import { getReportCoverUpdatedAt } from "../../core/services/reports/report-cover.js";
 
 const caseInclude = {
     customer: {
@@ -1067,7 +1068,8 @@ export class CasesService {
      */
     private isReportFresh(c: { reportFileId: string | null; reportGeneratedAt: Date | null; updatedAt: Date }): boolean {
         return !!c.reportFileId && !!c.reportGeneratedAt && c.updatedAt <= c.reportGeneratedAt
-            && getCaseReportDesignUpdatedAt() <= c.reportGeneratedAt;
+            && getCaseReportDesignUpdatedAt() <= c.reportGeneratedAt
+            && getReportCoverUpdatedAt() <= c.reportGeneratedAt;
     }
 
     private async deleteOldReportFile(fileId: string | null) {

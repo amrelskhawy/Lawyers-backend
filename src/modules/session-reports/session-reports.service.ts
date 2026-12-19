@@ -9,6 +9,7 @@ import type { SendChannel } from "../../core/utils/send-channel.js";
 import { renderSessionReportPdf } from "./session-report-pdf.service.js";
 import { parseListQuery, buildMeta, type PageMeta } from "../../core/utils/pagination.js";
 import type { UpdateSessionReportPayload } from "./session-reports.validator.js";
+import { getReportCoverUpdatedAt } from "../../core/services/reports/report-cover.js";
 
 // Same wording for WhatsApp caption and email body.
 const INTRO_TEXT = `السلام عليكم ورحمة الله وبركاته...
@@ -183,7 +184,8 @@ export class SessionReportsService {
      * that case we can skip the render+upload and reuse the existing file.
      */
     private isReportFresh(r: { reportFileId: string | null; reportGeneratedAt: Date | null; updatedAt: Date }): boolean {
-        return !!r.reportFileId && !!r.reportGeneratedAt && r.updatedAt <= r.reportGeneratedAt;
+        return !!r.reportFileId && !!r.reportGeneratedAt && r.updatedAt <= r.reportGeneratedAt
+            && getReportCoverUpdatedAt() <= r.reportGeneratedAt;
     }
 
     private async deleteOldReportFile(fileId: string | null) {

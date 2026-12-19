@@ -9,6 +9,7 @@ import { PUBLIC_LINK_TTL_HOURS, PUBLIC_LINK_TTL_MS } from "../../core/constants/
 import { renderLawyerFeesContractPdf } from "./lawyer-fees-pdf.service.js";
 import type { UpdateLawyerFeesContractPayload } from "./lawyer-fees-contracts.validator.js";
 import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
+import { getReportCoverUpdatedAt } from "../../core/services/reports/report-cover.js";
 
 const contractInclude = {
     customer: {
@@ -325,7 +326,8 @@ export class LawyerFeesContractsService {
         reportGeneratedAt: Date | null;
         updatedAt: Date;
     }): boolean {
-        return !!c.reportFileId && !!c.reportGeneratedAt && c.updatedAt <= c.reportGeneratedAt;
+        return !!c.reportFileId && !!c.reportGeneratedAt && c.updatedAt <= c.reportGeneratedAt
+            && getReportCoverUpdatedAt() <= c.reportGeneratedAt;
     }
 
     private async deleteOldReportFile(fileId: string | null) {
