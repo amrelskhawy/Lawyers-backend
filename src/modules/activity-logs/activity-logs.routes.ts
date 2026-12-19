@@ -6,6 +6,25 @@ import { AppResponse } from "../../core/utils/AppResponse.js";
 
 const router = express.Router();
 
+// Summary cards shown above the timeline (Figma 234:5125): totals for the whole system.
+router.get(
+    "/summary",
+    protect,
+    requireRole("ADMIN"),
+    asyncHandler(async (_req, res) => {
+        const [users, cases, customers, bookings] = await Promise.all([
+            prisma.user.count(),
+            prisma.case.count(),
+            prisma.customer.count(),
+            prisma.booking.count(),
+        ]);
+
+        res.status(200).json(
+            new AppResponse(true, "ACTIVITY_SUMMARY_RETRIEVED", { users, cases, customers, bookings }),
+        );
+    }),
+);
+
 router.get(
     "/",
     protect,
