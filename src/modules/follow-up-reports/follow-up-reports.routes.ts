@@ -25,13 +25,15 @@ router.get('/:id', asyncHandler(async (req: AuthRequest, res) => {
 }));
 router.get('/:id/pdf', asyncHandler(async (req: AuthRequest, res) => {
     const report = await reports.get(req.params.id as string, req.user);
-    const pdf = await renderFollowUpPdf(report);
+    const image = report.attachmentId ? await new AttachmentService().downloadImage(report.attachmentId, req.user) : undefined;
+    const pdf = await renderFollowUpPdf(report, image);
     res.type('application/pdf').set('Content-Disposition', `attachment; filename="follow-up-${report.id}.pdf"`).send(pdf);
 }));
 router.post('/:id/send', logActivity('SEND_TO_CLIENT', 'CaseFollowUp'), asyncHandler(async (req: AuthRequest, res) => {
     const channel = parseSendChannel(req.body?.channel);
     const report = await reports.get(req.params.id as string, req.user);
-    const buffer = await renderFollowUpPdf(report);
+    const image = report.attachmentId ? await new AttachmentService().downloadImage(report.attachmentId, req.user) : undefined;
+    const buffer = await renderFollowUpPdf(report, image);
     const attachments = new AttachmentService();
     const document = await attachments.upload(report.caseId, {
         originalname: `follow-up-${report.id}.pdf`, mimetype: 'application/pdf', buffer, size: buffer.length,

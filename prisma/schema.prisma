@@ -612,6 +612,10 @@ model CaseFollowUp {
   content String
   attachmentId String?
   attachment CaseAttachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+  attachmentX Float @default(0.6)
+  attachmentY Float @default(0.45)
+  attachmentWidth Float @default(0.28)
+  attachmentHeight Float @default(0.1)
   createdById String
   createdBy User @relation(fields: [createdById], references: [id])
   isDeleted Boolean @default(false)

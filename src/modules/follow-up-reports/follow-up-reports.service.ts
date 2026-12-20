@@ -31,7 +31,8 @@ export class FollowUpReportsService {
         await new CasesService().getById(payload.caseId, actor);
         if (id) await this.assertReportEditable(id, payload, actor);
         if (payload.attachmentId) await this.assertAttachmentBelongsToCase(payload.attachmentId, payload.caseId);
-        const reportContent = { content: payload.content, attachmentId: payload.attachmentId ?? null };
+        const { caseId: _caseId, ...placementAndContent } = payload;
+        const reportContent = { ...placementAndContent, attachmentId: payload.attachmentId ?? null };
         return id
             ? prisma.caseFollowUp.update({ where: { id }, data: reportContent, include: reportRelations })
             : prisma.caseFollowUp.create({ data: { ...reportContent, caseId: payload.caseId, createdById: actor.id }, include: reportRelations });
@@ -59,9 +60,12 @@ export class FollowUpReportsService {
     private async assertAttachmentBelongsToCase(attachmentId: string, caseId: string) {
         const attachment = await prisma.caseAttachment.findFirst({
             where: { id: attachmentId, caseId },
-            select: { id: true },
+            select: { id: true, mimeType: true, sizeBytes: true },
         });
         if (!attachment) throw new AppResponse(false, 'ATTACHMENT_NOT_FOUND', null, 404);
+        if (!['image/png', 'image/jpeg'].includes(attachment.mimeType) || attachment.sizeBytes > 5 * 1024 * 1024) {
+            throw new AppResponse(false, 'ATTACHMENT_UNSUPPORTED_TYPE', null, 400);
+        }
     }
 
 }

@@ -23,6 +23,21 @@ beforeEach(() => {
 });
 
 describe('manual follow-up reports', () => {
+    it('persists image placement when saving a report', async () => {
+        const placement = { attachmentX: .2, attachmentY: .5, attachmentWidth: .3, attachmentHeight: .15 };
+        await service.save({ caseId: 'case', content: 'Updated', ...placement }, actor, 'report');
+        expect(prisma.caseFollowUp.update).toHaveBeenCalledWith(expect.objectContaining({
+            data: { content: 'Updated', attachmentId: null, ...placement },
+        }));
+    });
+    it('rejects images outside the page and non-image attachments', async () => {
+        const caseId = 'bdfb28ae-28cd-4c41-a66b-f2d193594f3b';
+        expect(FollowUpPayload.safeParse({ caseId, content: 'Text', attachmentX: .9, attachmentWidth: .3 }).success).toBe(false);
+        expect(FollowUpPayload.safeParse({ caseId, content: 'Text', attachmentHeight: -.1 }).success).toBe(false);
+        prisma.caseAttachment.findFirst.mockResolvedValue({ id: 'pdf', mimeType: 'application/pdf', sizeBytes: 100 });
+        await expect(service.save({ caseId: 'case', content: 'Text', attachmentId: 'pdf' }, actor)).rejects.toMatchObject({ statusCode: 400 });
+        expect(prisma.caseFollowUp.create).not.toHaveBeenCalled();
+    });
     it('does not read reports when the case is outside the actor scope', async () => {
         getCase.mockRejectedValue({ statusCode: 403 });
         await expect(service.list('case', actor)).rejects.toMatchObject({ statusCode: 403 });

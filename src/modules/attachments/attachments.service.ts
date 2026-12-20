@@ -65,6 +65,16 @@ function buildUploadUrl(token: string): string {
 }
 
 export class AttachmentService {
+    async downloadImage(id: string, user: Actor) {
+        const attachment = await prisma.caseAttachment.findUnique({ where: { id } });
+        if (!attachment) throw new AppResponse(false, 'ATTACHMENT_NOT_FOUND', null, 404);
+        await assertCaseAccess(attachment.caseId, user);
+        if (!['image/png', 'image/jpeg'].includes(attachment.mimeType) || attachment.sizeBytes > 5 * 1024 * 1024) {
+            throw new AppResponse(false, 'ATTACHMENT_UNSUPPORTED_TYPE', null, 400);
+        }
+        return { buffer: await driveService.downloadFile(attachment.driveFileId), mimeType: attachment.mimeType };
+    }
+
     async listByCase(caseId: string, user: Actor) {
         await assertCaseAccess(caseId, user);
         return prisma.caseAttachment.findMany({

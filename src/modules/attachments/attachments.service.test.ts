@@ -44,6 +44,28 @@ const caseRow = {
 
 beforeEach(() => vi.clearAllMocks());
 
+describe('AttachmentService.downloadImage', () => {
+    beforeEach(() => {
+        prismaMock.caseAttachment.findUnique.mockResolvedValue({ id: 'image', caseId: 'c1', driveFileId: 'drive1', mimeType: 'image/png', sizeBytes: 100 });
+        prismaMock.case.findUnique.mockResolvedValue(caseRow);
+    });
+    it('downloads image bytes from Drive after checking case access', async () => {
+        const buffer = Buffer.from('image');
+        downloadFile.mockResolvedValue(buffer);
+        await expect(service.downloadImage('image', admin)).resolves.toEqual({ buffer, mimeType: 'image/png' });
+        expect(downloadFile).toHaveBeenCalledWith('drive1');
+    });
+    it('does not download images from cases outside the lawyer scope', async () => {
+        await expect(service.downloadImage('image', { id: 'other', role: 'LAWYER' })).rejects.toMatchObject({ statusCode: 403 });
+        expect(downloadFile).not.toHaveBeenCalled();
+    });
+    it('rejects non-image attachments', async () => {
+        prismaMock.caseAttachment.findUnique.mockResolvedValue({ id: 'pdf', caseId: 'c1', mimeType: 'application/pdf', sizeBytes: 100 });
+        await expect(service.downloadImage('pdf', admin)).rejects.toMatchObject({ statusCode: 400 });
+        expect(downloadFile).not.toHaveBeenCalled();
+    });
+});
+
 describe("AttachmentService.send", () => {
     it("sends the file to the client and stamps sentAt", async () => {
         prismaMock.caseAttachment.findUnique.mockResolvedValue({

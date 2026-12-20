@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import {
     listCaseAttachments,
+    downloadAttachmentImage,
     uploadCaseAttachment,
     sendCaseAttachment,
     deleteCaseAttachment,
@@ -19,6 +20,8 @@ const upload = multer({
 });
 
 const router = express.Router();
+
+router.get('/:id/image', protect, requireRole('ADMIN', 'MODERATOR', 'LAWYER', 'CONSULTANT'), downloadAttachmentImage);
 
 router.get(
     "/case/:caseId",

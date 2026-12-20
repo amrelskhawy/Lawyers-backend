@@ -7,6 +7,11 @@ import { AuthRequest } from "../../core/middlewares/authMiddleware.js";
 
 const service = new AttachmentService();
 
+export const downloadAttachmentImage = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const image = await service.downloadImage(req.params.id as string, req.user);
+    res.set('Cache-Control', 'private, no-store').type(image.mimeType).send(image.buffer);
+});
+
 export const listCaseAttachments = asyncHandler(async (req: AuthRequest, res: Response) => {
     const { caseId } = req.params as { caseId: string };
     const data = await service.listByCase(caseId, req.user);
