@@ -18,7 +18,7 @@ beforeEach(() => { vi.clearAllMocks(); sendWhatsAppMessage.mockResolvedValue({})
 describe("customer case-status notifications", () => {
     const changes: Partial<StatusCase>[] = [
         { caseStage: "RETRIAL" }, { caseDegree: "APPEAL" }, { completedAt: new Date() },
-        { isRealCustomer: true }, { assignmentStatus: "PENDING" }, { consultantAssignmentStatus: "ACCEPTED" },
+        { isRealCustomer: true },
     ];
     for (const change of changes) {
         it(`notifies the case customer when ${Object.keys(change)[0]} changes`, async () => {
@@ -33,6 +33,23 @@ describe("customer case-status notifications", () => {
             expect(updated.customerNotification).toEqual({ status: "sent" });
         });
     }
+
+    for (const field of ['assignmentStatus', 'consultantAssignmentStatus'] as const) {
+        for (const status of ['PENDING', 'ACCEPTED', 'REJECTED', 'UNASSIGNED'] as const) {
+            it(`does not notify the customer about ${field} becoming ${status}`, async () => {
+                const previous = statusCase({ [field]: 'PENDING' });
+                const updated = statusCase({ [field]: status });
+                expect(await notifyCaseStatusChange(previous, updated)).toEqual(updated);
+                expect(sendWhatsAppMessage).not.toHaveBeenCalled();
+            });
+        }
+    }
+
+    it("excludes internal assignment changes from a case stage notification", async () => {
+        await notifyCaseStatusChange(statusCase(), statusCase({ caseStage: 'APPEAL', assignmentStatus: 'REJECTED', consultantAssignmentStatus: 'ACCEPTED' }));
+        expect(sendWhatsAppMessage).toHaveBeenCalledOnce();
+        expect(sendWhatsAppMessage.mock.calls[0][1]).not.toContain('تكليف');
+    });
 
     it("uses Arabic stage labels and combines multiple changes in one message", async () => {
         await notifyCaseStatusChange(statusCase(), statusCase({ caseStage: "RETRIAL", caseDegree: "APPEAL" }));

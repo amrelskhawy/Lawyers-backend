@@ -1,4 +1,4 @@
-import type { Case, CaseAssignmentStatus, CaseDegree, CaseStage } from "@prisma/client";
+import type { Case, CaseDegree, CaseStage } from "@prisma/client";
 import { sendWhatsAppMessage } from "../../core/services/waapi/waapi.service.js";
 import { buildCaseStageMessage, buildCaseStatusChangeMessage } from "./cases.messages.js";
 
@@ -15,17 +15,12 @@ const STAGES: Record<CaseStage, string> = {
 const DEGREES: Record<CaseDegree, string> = {
     FIRST_INSTANCE: "الابتدائية", APPEAL: "الاستئناف", CASSATION: "النقض", PETITION: "الالتماس", OTHER: "أخرى",
 };
-const ASSIGNMENTS: Record<CaseAssignmentStatus, string> = {
-    UNASSIGNED: "غير مكلّف", PENDING: "بانتظار قبول التكليف", ACCEPTED: "تم قبول التكليف", REJECTED: "تم رفض التكليف",
-};
 const STATUS_FIELDS: { label: string; labelFor: (snapshot: StatusSnapshot) => string }[] = [
     { label: "مرحلة القضية", labelFor: (snapshot) => snapshot.caseStage ? STAGES[snapshot.caseStage] : "لم تحدد" },
     { label: "درجة التقاضي", labelFor: (snapshot) => snapshot.caseDegree === "OTHER"
         ? (snapshot.otherDegreeText?.trim() || DEGREES.OTHER) : snapshot.caseDegree ? DEGREES[snapshot.caseDegree] : "لم تحدد" },
     { label: "حالة القضية", labelFor: (snapshot) => snapshot.completedAt ? "مكتملة" : "قيد المتابعة" },
     { label: "حالة تأكيد العميل", labelFor: (snapshot) => snapshot.isRealCustomer ? "عميل مؤكد" : "بانتظار التأكيد" },
-    { label: "تكليف المحامي", labelFor: (snapshot) => ASSIGNMENTS[snapshot.assignmentStatus ?? "UNASSIGNED"] },
-    { label: "تكليف المستشار", labelFor: (snapshot) => ASSIGNMENTS[snapshot.consultantAssignmentStatus ?? "UNASSIGNED"] },
 ];
 
 export function caseStatusChanges(previous: StatusSnapshot, updated: StatusSnapshot): string[] {

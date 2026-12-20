@@ -28,9 +28,6 @@ describe("CasesService automatic customer notifications", () => {
         { name: "degree", changes: { caseDegree: "APPEAL" }, invoke: () => service.setDegree("case1", { caseDegree: "APPEAL" }, "admin", "ADMIN") },
         { name: "general degree update", changes: { caseDegree: "APPEAL" }, invoke: () => service.update("case1", { caseDegree: "APPEAL" }, "admin", "ADMIN") },
         { name: "client confirmation", changes: { isRealCustomer: true }, invoke: () => service.update("case1", { isRealCustomer: true }, "admin", "ADMIN") },
-        { name: "assignment acceptance", changes: { assignmentStatus: "ACCEPTED" }, invoke: () => service.acceptAssignment("case1", "lawyer1", "LAWYER") },
-        { name: "assignment rejection", changes: { assignmentStatus: "REJECTED" }, invoke: () => service.rejectAssignment("case1", "lawyer1", "internal reason", "LAWYER") },
-        { name: "unassignment", changes: { assignmentStatus: "UNASSIGNED" }, invoke: () => service.unassign("case1", "admin", "LAWYER") },
     ];
     for (const command of commands) {
         it(`notifies after persisting ${command.name}`, async () => {
@@ -46,11 +43,29 @@ describe("CasesService automatic customer notifications", () => {
         });
     }
 
-    it("notifies when a lawyer is first assigned", async () => {
+    const internalCommands = [
+        { name: "assignment acceptance", changes: { assignmentStatus: "ACCEPTED" }, invoke: () => service.acceptAssignment("case1", "lawyer1", "LAWYER") },
+        { name: "assignment rejection", changes: { assignmentStatus: "REJECTED" }, invoke: () => service.rejectAssignment("case1", "lawyer1", "internal reason", "LAWYER") },
+        { name: "unassignment", changes: { assignmentStatus: "UNASSIGNED" }, invoke: () => service.unassign("case1", "admin", "LAWYER") },
+        { name: "consultant acceptance", changes: { consultantAssignmentStatus: "ACCEPTED" }, invoke: () => service.acceptAssignment("case1", "consultant1", "CONSULTANT") },
+        { name: "consultant rejection", changes: { consultantAssignmentStatus: "REJECTED" }, invoke: () => service.rejectAssignment("case1", "consultant1", "internal reason", "CONSULTANT") },
+    ];
+    for (const command of internalCommands) {
+        it(`persists ${command.name} without messaging the customer`, async () => {
+            prismaMock.case.findUnique.mockResolvedValue({ ...base, consultantId: "consultant1", consultantAssignmentStatus: "PENDING" });
+            prismaMock.case.update.mockResolvedValue({ ...base, ...command.changes });
+            const updated = await command.invoke();
+            expect(prismaMock.case.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining(command.changes) }));
+            expect(updated.customerNotification).toBeUndefined();
+            expect(sendWhatsAppMessage).not.toHaveBeenCalled();
+        });
+    }
+
+    it("does not notify the customer when a lawyer is first assigned", async () => {
         prismaMock.case.findUnique.mockResolvedValue({ ...base, assignmentStatus: "UNASSIGNED", preferredLawyerId: null });
         prismaMock.case.update.mockResolvedValue(base);
         await service.assign("case1", { kind: "LAWYER", lawyerId: "lawyer1" }, "admin");
-        expect(sendWhatsAppMessage).toHaveBeenCalledOnce();
+        expect(sendWhatsAppMessage).not.toHaveBeenCalled();
     });
 
     it("does not notify after a failed database write", async () => {
