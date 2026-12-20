@@ -134,6 +134,8 @@ export interface CaseListOptions {
     lawyerId?: string;
     /** When true, restrict to cases that have been marked completed (closedAt IS NOT NULL). */
     onlyClosed?: boolean;
+    /** Show both open and completed cases for the total-cases summary card. */
+    includeClosed?: boolean;
     /** When true, restrict to cases that do not have a next session date yet. */
     onlyUnscheduled?: boolean;
     /** Split the case list by the real-customer flag: true → Client Cases, false → Customer Meetings. */
@@ -270,7 +272,7 @@ export class CasesService {
         const openWhere: Prisma.CaseWhereInput = { AND: [where, { completedAt: null }] };
         const listWhere: Prisma.CaseWhereInput = opts.onlyClosed
             ? { AND: [where, { completedAt: { not: null } }] }
-            : openWhere;
+            : opts.includeClosed ? where : openWhere;
         const unscheduledWhere: Prisma.CaseWhereInput = {
             AND: [where, { completedAt: null }, { sessionDate: null }],
         };

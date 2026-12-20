@@ -36,6 +36,14 @@ function listedWhereParts() {
 }
 
 describe("CasesService.list (table) for a lawyer", () => {
+    it('includes open and closed cases for the total card without relaxing case access', async () => {
+        await cases.list(LAWYER, { query: PAGE, includeClosed: true, isRealCustomer: true });
+        const { where } = prismaMock.case.findMany.mock.calls[0][0];
+        expect(where.AND).toContainEqual({ isDeleted: false });
+        expect(where.AND).toContainEqual({ isRealCustomer: true });
+        expect(where.AND).toContainEqual({ OR: expect.arrayContaining([{ preferredLawyerId: LAWYER.id }]) });
+        expect(JSON.stringify(where)).not.toContain('completedAt');
+    });
     it("shows only the lawyer's own open cases by default", async () => {
         await cases.list(LAWYER, { query: PAGE });
 
