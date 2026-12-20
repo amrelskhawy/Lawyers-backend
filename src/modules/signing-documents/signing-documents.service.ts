@@ -163,14 +163,19 @@ export class SigningDocumentService {
         return updated;
     }
 
-    /** Sends the original to the client by WhatsApp or email and records how it went out. */
-    async send(id: string, channel: SendChannel) {
+    /** Sends the signed copy when available and records how it went out. */
+    async send(id: string, channel: SendChannel, fileName?: string) {
         const doc = await this.find(id);
         if (!doc.customerId) throw new AppResponse(false, "SIGNING_DOCUMENT_NEEDS_CUSTOMER", null, 400);
-        const buffer = await driveService.downloadFile(doc.originalDriveId);
+        const signed = !!doc.signedDriveId;
+        const buffer = await driveService.downloadFile(signed ? doc.signedDriveId! : doc.originalDriveId);
+        const defaultName = (signed ? doc.signedName : doc.originalName) || doc.originalName;
+        const extension = defaultName.match(/\.[^.]+$/)?.[0] ?? "";
+        const requested = fileName?.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim();
+        const name = requested ? requested.replace(/\.[^.]+$/, "") + extension : defaultName;
         await customers.sendDocument(
             doc.customerId,
-            { originalname: doc.originalName, buffer, mimetype: doc.originalMime },
+            { originalname: name, buffer, mimetype: (signed ? doc.signedMime : doc.originalMime) || doc.originalMime },
             undefined,
             channel,
         );

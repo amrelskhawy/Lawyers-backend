@@ -179,6 +179,21 @@ describe("SigningDocumentService.send", () => {
         expect(prismaMock.signingDocument.update.mock.calls[0][0].data).toMatchObject({ sentVia: "EMAIL" });
     });
 
+    it("sends signed bytes with the requested filename and correct extension", async () => {
+        prismaMock.signingDocument.findUnique.mockResolvedValue({ ...stored, signedDriveId: "signed-drive", signedName: "contract-signed.png", signedMime: "image/png" });
+        downloadFile.mockResolvedValue(Buffer.from("signed"));
+        await service.send("d1", "email", "Client copy.pdf");
+        expect(downloadFile).toHaveBeenCalledWith("signed-drive");
+        expect(sendDocument).toHaveBeenCalledWith("cust1", { originalname: "Client copy.png", buffer: Buffer.from("signed"), mimetype: "image/png" }, undefined, "email");
+    });
+
+    it("uses the signed filename when the optional name is blank", async () => {
+        prismaMock.signingDocument.findUnique.mockResolvedValue({ ...stored, signedDriveId: "signed-drive", signedName: "contract-signed.pdf", signedMime: "application/pdf" });
+        downloadFile.mockResolvedValue(Buffer.from("signed"));
+        await service.send("d1", "whatsapp", "   ");
+        expect(sendDocument.mock.calls[0][1].originalname).toBe("contract-signed.pdf");
+    });
+
     it("leaves the record unsent when delivery fails", async () => {
         prismaMock.signingDocument.findUnique.mockResolvedValue(stored);
         downloadFile.mockResolvedValue(Buffer.from("pdf"));

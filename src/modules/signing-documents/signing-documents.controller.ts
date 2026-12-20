@@ -70,7 +70,11 @@ export const sendSigningDocument = asyncHandler(async (req: AuthRequest, res: Re
     if (channel !== "whatsapp" && channel !== "email" && channel !== "download") {
         throw new AppResponse(false, "INVALID_SEND_CHANNEL", null, 400);
     }
-    const data = channel === "download" ? await service.markDownloaded(idOf(req)) : await service.send(idOf(req), channel);
+    const fileName = req.body?.fileName;
+    if (fileName !== undefined && (typeof fileName !== "string" || fileName.length > 200)) {
+        throw new AppResponse(false, "VALIDATION_ERROR", null, 400);
+    }
+    const data = channel === "download" ? await service.markDownloaded(idOf(req)) : await service.send(idOf(req), channel, fileName);
     res.status(200).json(new AppResponse(true, SENT_MESSAGE[channel], data));
 });
 
