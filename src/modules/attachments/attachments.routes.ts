@@ -47,7 +47,7 @@ router.post(
 router.post(
     "/:id/send",
     protect,
-    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    requireRole("ADMIN", "MODERATOR", "CONSULTANT"),
     logActivity("SEND", "CaseAttachment"),
     sendCaseAttachment,
 );
