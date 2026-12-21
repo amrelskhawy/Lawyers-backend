@@ -1,4 +1,5 @@
 import cron from "node-cron";
+import { rollPassedSessions } from "../../../modules/cases/case-sessions.js";
 import { ReminderService } from "../../../modules/reminders/reminders.service.js";
 import logger from "../../utils/logger.js";
 
@@ -14,6 +15,7 @@ export function startReminderCron() {
         if (running) return;
         running = true;
         try {
+            await rollPassedSessions();
             const { processed } = await reminderService.processDueReminders();
             if (processed > 0) logger.success(`[reminders] processed ${processed} due reminder(s)`);
         } catch (err: any) {
