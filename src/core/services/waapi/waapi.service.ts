@@ -149,6 +149,7 @@ export async function sendWhatsAppFile(
     to: string,
     fileUrl: string,
     caption?: string,
+    fileName?: string,
 ): Promise<WaapiSendResult> {
     const { appkey, authkey } = getKeys();
 
@@ -158,6 +159,9 @@ export async function sendWhatsAppFile(
     form.append("type", "media");
     form.append("to", to);
     form.append("file", fileUrl);
+    if (fileName) {
+        form.append("filename", fileName);
+    }
     if (caption) {
         form.append("message", caption);
     }

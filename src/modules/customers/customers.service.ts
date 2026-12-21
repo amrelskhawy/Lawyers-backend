@@ -251,7 +251,7 @@ export class CustomerService {
             // matching the pattern used for the (working) report/attachment sends.
             let publicUrl = await driveService.makePublic(driveFileId);
             publicUrl += `&filename=${encodeURIComponent(fileName)}`;
-            await sendWhatsAppFile(customer.phone, publicUrl, messageText);
+            await sendWhatsAppFile(customer.phone, publicUrl, messageText, fileName);
         } catch (e: any) {
             // Send failed — remove the upload so nothing is left behind.
             await driveService.deleteFile(driveFileId).catch((err) => {

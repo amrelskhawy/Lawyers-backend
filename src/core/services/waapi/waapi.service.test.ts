@@ -24,6 +24,16 @@ afterEach(() => {
 });
 
 describe("sendWhatsAppFile", () => {
+    it("passes the uploaded filename separately from the URL and caption", async () => {
+        fetchMock.mockResolvedValue(waapiResponse({ message_status: "Success" }));
+        const name = "عقد العميل.pdf";
+        await sendWhatsAppFile("966500000000", "https://drive.google.com/uc?id=123", "Please sign", name);
+        const form = fetchMock.mock.calls[0][1].body as FormData;
+        expect(form.get("filename")).toBe(name);
+        expect(form.get("file")).toBe("https://drive.google.com/uc?id=123");
+        expect(form.get("message")).toBe("Please sign");
+    });
+
     it("resolves when WAAPI reports success", async () => {
         fetchMock.mockResolvedValue(
             waapiResponse({ message_status: "Success", data: { status_code: 200 } }),
