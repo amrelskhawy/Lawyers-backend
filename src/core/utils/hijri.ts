@@ -98,3 +98,14 @@ export function formatSessionHijriDateForDisplay(
     if (sessionHijriDate) return formatCanonicalHijriDate(sessionHijriDate);
     return gregorianToDisplayHijri(sessionDate);
 }
+
+/** Gregorian instant → canonical Hijri date + Riyadh wall-clock time (inverse of `hijriToGregorian`). */
+export function gregorianToCanonicalHijri(value: Date): { hijriDate: string; time: string } {
+    const utc = (momentHijri as unknown as { utc: typeof momentHijri }).utc;
+    // moment-hijri defaults to Arabic digits; stored values are Latin.
+    const riyadh = utc(value.getTime() + RIYADH_UTC_OFFSET_MINUTES * 60 * 1000) as unknown as {
+        locale(name: string): { format(pattern: string): string };
+    };
+    const latin = riyadh.locale("en");
+    return { hijriDate: latin.format("iYYYY-iMM-iDD"), time: latin.format("HH:mm") };
+}
