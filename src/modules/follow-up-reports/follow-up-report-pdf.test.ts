@@ -29,7 +29,7 @@ describe("follow-up PDF branding", () => {
     expect(result.getPageCount()).toBe(3);
     const sheet = result.getPage(1);
     const resources = sheet.node.Resources()!.lookup(PDFName.of('XObject'), PDFDict);
-    expect(resources.keys()).toHaveLength(3);
+    expect(resources.keys()).toHaveLength(4);
     const contents = sheet.node.Contents() as PDFArray;
     const stream = result.context.lookup(contents.get(0), PDFStream);
     if (!(stream instanceof PDFRawStream)) throw new Error('Expected a raw PDF content stream');
@@ -37,7 +37,7 @@ describe("follow-up PDF branding", () => {
     // 180x160 box contains a 160x160 square at x=130 and y=320 in PDF coordinates.
     expect(operations).toContain('130 320 cm');
     expect(operations).toContain('160 0 0 160');
-    expect(result.getPage(2).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict).keys()).toHaveLength(2);
+    expect(result.getPage(2).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict).keys()).toHaveLength(3);
   });
   it("keeps the cover first and adds letterhead beneath every content page", async () => {
     const source = await PDFDocument.create();
@@ -68,7 +68,7 @@ describe("follow-up PDF branding", () => {
             .dict.get(PDFName.of("Subtype"))
             ?.toString(),
         );
-      expect(types).toEqual(["/Image", "/Form"]);
+      expect(types).toEqual(["/Image", "/Form", "/Form"]);
     }
     expect(close).toHaveBeenCalled();
   });

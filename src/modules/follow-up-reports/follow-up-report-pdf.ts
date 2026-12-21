@@ -21,14 +21,11 @@ export function followUpHtml(report: {
   return Handlebars.compile(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير متابعة دورية</title><style>
       @font-face { font-family: 'Report Arabic'; src: url('data:font/ttf;base64,{{{reportFont}}}') format('truetype'); }
       @page { size: A4; margin: 87.912mm 12.6mm 35.64mm; }
-      body { margin: 0; font: 3.885mm/10.76733mm 'Report Arabic', sans-serif; color: #1f1f2d; }
-      header { color: #6b7280; } header p { margin: 0; }
+      body { margin: 0; font: 600 3.885mm/10.76733mm 'Report Arabic', sans-serif; color: #1f1f2d; }
       .content { white-space: pre-wrap; overflow-wrap: anywhere; }
       footer { margin-top: 0; color: #6b7280; break-inside: avoid; }
-    </style></head><body><header><p>العميل: {{customer}} · رقم القضية: {{caseNumber}}</p></header><main class="content">{{content}}</main><footer>{{date}}</footer></body></html>`)(
+    </style></head><body><main class="content">{{content}}</main><footer>{{date}}</footer></body></html>`)(
     {
-      customer: report.case.customer.fullName,
-      caseNumber: report.case.caseNumber ?? "—",
       content: report.content,
       reportFont,
       date: report.createdAt.toLocaleDateString("ar-SA", {
@@ -65,6 +62,16 @@ export async function renderFollowUpPdf(
     );
     const branded = await PDFDocument.create();
     const background = await branded.embedJpg(letterhead);
+    // A separate full-page layer keeps the heading outside the content print margins.
+    await page.setContent(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>
+      @font-face { font-family: 'Report Arabic'; src: url(data:font/ttf;base64,${reportFont}); }
+      @page { size: A4; margin: 0; }
+      h1 { position: absolute; top: 58mm; left: 20%; width: 60%; height: 24mm; margin: 0;
+        background: white; text-align: center; color: #191333; font: 700 7mm/20mm 'Report Arabic', sans-serif; }
+      </style><h1>تقرير متابعة دورية</h1></html>`, { waitUntil: 'load' });
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const titlePdf = await PDFDocument.load(await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true }));
+    const [title] = await branded.embedPages([titlePdf.getPage(0)]);
     // Apply artwork outside Chromium so print margins cannot clip the header and footer.
     const pages = await branded.embedPages(content.getPages());
     for (const text of pages) {
@@ -75,6 +82,7 @@ export async function renderFollowUpPdf(
         width: text.width,
         height: text.height,
       });
+      sheet.drawPage(title!);
       sheet.drawPage(text);
     }
     if (attachment && branded.getPageCount()) {
