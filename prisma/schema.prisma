@@ -511,6 +511,7 @@ model Case {
   updatedAt DateTime @updatedAt
 
   sessionReports      SessionReport[]
+  sessions            CaseSession[]
   fieldVisitReports   FieldVisitReport[]
   lawyerFeesContracts LawyerFeesContract[]
   reminders           Reminder[]
@@ -645,6 +646,30 @@ model CaseUploadLink {
 
   @@index([caseId])
   @@index([createdById])
+}
+
+/// One court-session date in a case's history. `Case.sessionDate` mirrors the
+/// current one (next upcoming, else latest) for reminders, lists and calendar.
+model CaseSession {
+  id     String @id @default(uuid())
+  caseId String
+  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  hijriDate  String
+  time       String
+  date       DateTime
+  attendance SessionAttendance @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([caseId, date])
+}
+
+enum SessionAttendance {
+  PENDING
+  ATTENDED
+  MISSED
 }
 
 model SessionReport {
