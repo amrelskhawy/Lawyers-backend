@@ -148,6 +148,15 @@ export type SetStandInPayload = z.infer<typeof SetStandInSchema>;
 export type AssignmentKind = z.infer<typeof AssignmentKindEnum>;
 export type RejectAssignmentPayload = z.infer<typeof RejectAssignmentSchema>;
 export type SetSessionDatePayload = z.infer<typeof SetSessionDateSchema>;
+export const UpdateSessionSchema = z
+    .object({
+        attendance: z.enum(["PENDING", "ATTENDED", "MISSED"]).optional(),
+        sessionHijriDate: SetSessionDateSchema.shape.sessionHijriDate.unwrap().optional(),
+        sessionTime: SetSessionDateSchema.shape.sessionTime.unwrap().optional(),
+    })
+    .strict()
+    .refine((d) => !d.sessionHijriDate === !d.sessionTime, { message: "Date and time go together" });
+export type UpdateSessionPayload = z.infer<typeof UpdateSessionSchema>;
 export type SetCaseDegreePayload = z.infer<typeof SetCaseDegreeSchema>;
 
 const CaseStageEnum = z.enum([
@@ -236,6 +245,17 @@ export const validateRejectAssignment = (req: Request, res: Response, next: Next
 
 export const validateSetSessionDate = (req: Request, res: Response, next: NextFunction) => {
     const result = SetSessionDateSchema.safeParse(req.body);
+    if (!result.success) {
+        return res
+            .status(400)
+            .json(new AppResponse(false, "VALIDATION_ERROR", result.error.format(), 400));
+    }
+    req.body = result.data;
+    next();
+};
+
+export const validateUpdateSession = (req: Request, res: Response, next: NextFunction) => {
+    const result = UpdateSessionSchema.safeParse(req.body);
     if (!result.success) {
         return res
             .status(400)

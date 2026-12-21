@@ -10,13 +10,14 @@ import { round2, sumAmounts, toAmount } from "../../core/utils/money.js";
 import { hijriToGregorian, hijriMonthRange } from "../../core/utils/hijri.js";
 import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
 import type { Case, CaseType, CaseDegree } from "@prisma/client";
-import { scheduleSessionReminders, cancelSessionReminders } from "../reminders/reminders.scheduler.js";
+import { recordCurrentSession, syncCaseSession } from "./case-sessions.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import type {
     CreateCasePayload,
     UpdateCasePayload,
     AssignCasePayload,
     SetSessionDatePayload,
+    UpdateSessionPayload,
     SetCaseDegreePayload,
     SetCaseStagePayload,
     SetCourtInfoPayload,
@@ -34,6 +35,7 @@ const caseInclude = {
     tempLawyer: { select: { id: true, name: true } },
     tempConsultant: { select: { id: true, name: true } },
     sessionReceiver: { select: { id: true, name: true } },
+    sessions: { orderBy: { date: "asc" } },
     sourceLawyer: { select: { id: true, name: true } },
     createdBy: { select: { id: true, name: true } },
     // Session reports drive the calendar's "report sent" state for each session.
@@ -762,55 +764,79 @@ export class CasesService {
         return prisma.case.findUnique({ where: { id: caseId }, include: caseInclude });
     }
 
+    /**
+     * Add a session date to the case's history — earlier dates are kept.
+     * Passing nulls removes the upcoming session(s); past ones stay.
+     */
     async setSessionDate(
         caseId: string,
         payload: SetSessionDatePayload,
         userId: string,
         userRole: string,
     ) {
-        await this.getSessionEditableCase(caseId, userId, userRole);
+        const existing = await this.getSessionEditableCase(caseId, userId, userRole);
 
-        // Clearing the session date (both fields null) — wipe it and cancel the
-        // still-pending auto reminders that were scheduled against it.
         if (payload.sessionHijriDate == null || payload.sessionTime == null) {
-            const cleared = await prisma.case.update({
-                where: { id: caseId },
-                data: {
-                    sessionHijriDate: null,
-                    sessionTime: null,
-                    sessionDate: null,
-                    updatedBy: { connect: { id: userId } },
-                },
-                include: caseInclude,
-            });
-            await cancelSessionReminders(caseId);
-            return cleared;
+            await recordCurrentSession(existing);
+            await prisma.caseSession.deleteMany({ where: { caseId, date: { gt: new Date() } } });
+            return this.syncedCase(caseId, userId);
         }
 
-        let sessionDate: Date;
-        try {
-            sessionDate = hijriToGregorian(payload.sessionHijriDate, payload.sessionTime);
-        } catch {
-            throw new AppResponse(false, "CASE_INVALID_HIJRI_DATE", null, 400);
-        }
-        if (sessionDate.getTime() <= Date.now()) {
+        const date = this.parseSessionDate(payload.sessionHijriDate, payload.sessionTime);
+        if (date.getTime() <= Date.now()) {
             throw new AppResponse(false, "CASE_SESSION_DATE_IN_PAST", null, 400);
         }
 
-        const updated = await prisma.case.update({
-            where: { id: caseId },
-            data: {
-                sessionHijriDate: payload.sessionHijriDate,
-                sessionTime: payload.sessionTime,
-                sessionDate,
-                updatedBy: { connect: { id: userId } },
-            },
-            include: caseInclude,
+        await recordCurrentSession(existing);
+        await prisma.caseSession.upsert({
+            where: { caseId_date: { caseId, date } },
+            create: { caseId, date, hijriDate: payload.sessionHijriDate, time: payload.sessionTime },
+            update: {},
         });
+        return this.syncedCase(caseId, userId);
+    }
 
-        await scheduleSessionReminders(caseId, sessionDate, userId);
+    /** Mark attendance on one session, or correct its date/time. */
+    async updateSession(
+        caseId: string,
+        sessionId: string,
+        payload: UpdateSessionPayload,
+        userId: string,
+        userRole: string,
+    ) {
+        await this.assertSessionOfCase(caseId, sessionId, userId, userRole);
+        const { attendance, sessionHijriDate, sessionTime } = payload;
+        const moved = sessionHijriDate && sessionTime
+            ? { hijriDate: sessionHijriDate, time: sessionTime, date: this.parseSessionDate(sessionHijriDate, sessionTime) }
+            : {};
+        await prisma.caseSession.update({ where: { id: sessionId }, data: { attendance, ...moved } });
+        return this.syncedCase(caseId, userId);
+    }
 
-        return updated;
+    async removeSession(caseId: string, sessionId: string, userId: string, userRole: string) {
+        await this.assertSessionOfCase(caseId, sessionId, userId, userRole);
+        await prisma.caseSession.delete({ where: { id: sessionId } });
+        return this.syncedCase(caseId, userId);
+    }
+
+    private async assertSessionOfCase(caseId: string, sessionId: string, userId: string, userRole: string) {
+        const existing = await this.getSessionEditableCase(caseId, userId, userRole);
+        const session = await prisma.caseSession.findFirst({ where: { id: sessionId, caseId } });
+        if (!session) throw new AppResponse(false, "CASE_SESSION_NOT_FOUND", null, 404);
+        await recordCurrentSession(existing);
+    }
+
+    private parseSessionDate(hijriDate: string, time: string): Date {
+        try {
+            return hijriToGregorian(hijriDate, time);
+        } catch {
+            throw new AppResponse(false, "CASE_INVALID_HIJRI_DATE", null, 400);
+        }
+    }
+
+    private async syncedCase(caseId: string, userId: string) {
+        await syncCaseSession(caseId, userId);
+        return prisma.case.findUnique({ where: { id: caseId }, include: caseInclude });
     }
 
     async remove(id: string) {

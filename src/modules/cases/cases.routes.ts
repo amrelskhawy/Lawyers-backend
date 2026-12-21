@@ -14,6 +14,8 @@ import {
     unassignCase,
     setCaseStandIn,
     setCaseSessionDate,
+    updateCaseSession,
+    removeCaseSession,
     reportCaseNoSessionDate,
     setCaseCompletion,
     setCaseDegree,
@@ -32,6 +34,7 @@ import {
     validateSetStandIn,
     validateRejectAssignment,
     validateSetSessionDate,
+    validateUpdateSession,
     validateSetCompletion,
     validateSetCaseDegree,
     validateSetCaseStage,
@@ -149,6 +152,23 @@ router.patch(
     validateSetSessionDate,
     logActivity("SET_SESSION_DATE", "Case"),
     setCaseSessionDate,
+);
+
+// Session history: mark attendance / correct a date, or remove a wrong entry
+router.patch(
+    "/:id/sessions/:sessionId",
+    protect,
+    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    validateUpdateSession,
+    logActivity("SET_SESSION_DATE", "Case"),
+    updateCaseSession,
+);
+router.delete(
+    "/:id/sessions/:sessionId",
+    protect,
+    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    logActivity("SET_SESSION_DATE", "Case"),
+    removeCaseSession,
 );
 
 // Report "no session date assigned yet" — logged only, nothing stored

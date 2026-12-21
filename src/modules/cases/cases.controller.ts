@@ -155,6 +155,27 @@ export const setCaseSessionDate = asyncHandler(async (req: AuthRequest, res: Res
     res.status(200).json(new AppResponse(true, "CASE_SESSION_DATE_SET_SUCCESS", data));
 });
 
+export const updateCaseSession = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const data = await cases.updateSession(
+        req.params.id as string,
+        req.params.sessionId as string,
+        req.body,
+        req.user.id,
+        req.user.role,
+    );
+    res.status(200).json(new AppResponse(true, "CASE_SESSION_DATE_SET_SUCCESS", data));
+});
+
+export const removeCaseSession = asyncHandler(async (req: AuthRequest, res: Response) => {
+    const data = await cases.removeSession(
+        req.params.id as string,
+        req.params.sessionId as string,
+        req.user.id,
+        req.user.role,
+    );
+    res.status(200).json(new AppResponse(true, "CASE_SESSION_DATE_SET_SUCCESS", data));
+});
+
 export const reportCaseNoSessionDate = asyncHandler(async (req: AuthRequest, res: Response) => {
     const data = await cases.reportNoSessionDate(req.params.id as string, req.user.id, req.user.role);
     res.status(200).json(new AppResponse(true, "CASE_NO_SESSION_DATE_REPORTED", data));
