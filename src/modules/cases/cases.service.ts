@@ -945,8 +945,7 @@ export class CasesService {
             error: e?.message ?? "balance lookup failed",
         }) satisfies BalanceNotification);
 
-        const notified = await notifyCaseStatusChange(existing, updated);
-        return { ...notified, balanceNotification };
+        return { ...updated, balanceNotification };
     }
 
     /**

@@ -111,7 +111,7 @@ describe("CasesService.setCompletion outstanding-balance WhatsApp", () => {
 
         const res: any = await cases.setCompletion("c1", true, "u1", "ADMIN");
 
-        expect(sendMessageMock).toHaveBeenCalledTimes(2);
+        expect(sendMessageMock).toHaveBeenCalledOnce();
         const [phone, message] = sendMessageMock.mock.calls[0]!;
         expect(phone).toBe("966511111111");
         expect(message).toContain("عزيزي العميل / عمرو السخاوي");
@@ -160,7 +160,7 @@ describe("CasesService.setCompletion outstanding-balance WhatsApp", () => {
         expect(res.balanceNotification.remaining).toBe(2500);
     });
 
-    it("sends only the status update when the case is fully paid", async () => {
+    it("sends no WhatsApp message when the completed case is fully paid", async () => {
         prismaMock.lawyerFeesContract.findMany.mockResolvedValue([
             {
                 clientName: null,
@@ -172,9 +172,8 @@ describe("CasesService.setCompletion outstanding-balance WhatsApp", () => {
 
         const res: any = await cases.setCompletion("c1", true, "u1", "ADMIN");
 
-        expect(sendMessageMock).toHaveBeenCalledOnce();
-        expect(sendMessageMock).toHaveBeenCalledWith("966500000000", expect.stringContaining("حالة القضية"));
-        expect(res.customerNotification).toEqual({ status: "sent" });
+        expect(sendMessageMock).not.toHaveBeenCalled();
+        expect(res.customerNotification).toBeUndefined();
         expect(res.balanceNotification).toMatchObject({ sent: false, skippedReason: "NO_BALANCE" });
     });
 
