@@ -5,6 +5,7 @@ import Handlebars from "handlebars";
 import puppeteer, { type Page } from "puppeteer";
 import type { Case, Customer, User } from "@prisma/client";
 import { formatSessionHijriDateForDisplay } from "../../core/utils/hijri.js";
+import { CASE_TYPE_LABELS } from "./cases.constants.js";
 import { prependReportCover } from "../../core/services/reports/report-cover.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,6 +54,9 @@ function clientDetailsContext(customer: CaseForReport["customer"]) {
 
 function caseTypeContext(reportCase: CaseForReport) {
     return {
+        case_type_description: reportCase.caseType === "OTHER"
+            ? (reportCase.otherCaseType ?? "").trim()
+            : CASE_TYPE_LABELS.find(type => type.value === reportCase.caseType)?.label ?? "",
         ct_criminal: reportCase.caseType === "CRIMINAL",
         ct_administrative: reportCase.caseType === "ADMINISTRATIVE",
         ct_labor: reportCase.caseType === "LABOR",

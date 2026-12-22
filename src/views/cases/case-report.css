@@ -320,3 +320,6 @@
 .cf2-page .cf2-receiver { top: 36.96%; padding: 0; }
 .cf2-page .cf2-date { top: 36.96%; }
 .cf2-page .cf2-notes { top: 41.37%; font-size: 1.85cqw; font-weight: 400; line-height: 5.47cqw; }
+/* Place the case type description on the rule below its printed label. */
+.case-description { top: 75.07%; }
+.case-description div { font-size: 1.8cqw; line-height: 2.7cqw; }

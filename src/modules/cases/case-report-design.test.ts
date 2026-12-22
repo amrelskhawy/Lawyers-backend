@@ -25,3 +25,17 @@ describe("case report preview/PDF design parity", () => {
         expect(template).not.toContain("notes-add-bg.png");
     });
 });
+
+import { buildReportContext } from './case-pdf.service.js';
+
+describe('case type beneath the report label', () => {
+    it.each([
+        ['GENERAL', null, 'عامة'],
+        ['LABOR', null, 'عمالية'],
+        ['OTHER', 'مطالبة مالية', 'مطالبة مالية'],
+        ['OTHER', null, ''],
+    ])('prints the actual description for %s', (caseType, otherCaseType, expected) => {
+        const context = buildReportContext({ caseType, otherCaseType } as Parameters<typeof buildReportContext>[0]);
+        expect(context.case_type_description).toBe(expected);
+    });
+});
