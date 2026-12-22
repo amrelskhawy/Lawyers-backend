@@ -20,7 +20,7 @@ const TEMPLATE_PATH = path.resolve(
 );
 const BACKGROUND_PATH = path.resolve(
     __dirname,
-    "../../views/cases/session-report-bg.png",
+    "../../views/cases/session-report-v2.jpg",
 );
 
 // Resolved at module load — the image sits next to the template forever,
@@ -121,7 +121,7 @@ export async function renderSessionReportPdf(
         await page.evaluate(async () => {
             const weights = ["400", "600", "700", "800", "900"];
             await Promise.all(
-                weights.map((w) => (document as any).fonts.load(`${w} 13px "Cairo"`)),
+                weights.map((w) => (document as any).fonts.load(`${w} 13px "IBM Plex Sans Arabic"`)),
             );
             await (document as any).fonts.ready;
         });

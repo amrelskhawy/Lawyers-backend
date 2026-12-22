@@ -6,7 +6,11 @@ const COVER_PATH = fileURLToPath(new URL("../../../views/shared/report-cover.jpg
 const A4_POINTS = { width: 210 * 72 / 25.4, height: 297 * 72 / 25.4 };
 
 export function getReportCoverUpdatedAt(): Date {
-    return fs.statSync(COVER_PATH).mtime;
+    const views = fileURLToPath(new URL("../../../views/", import.meta.url));
+    const designFiles = fs.readdirSync(views, { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => fs.statSync(`${entry.parentPath}/${entry.name}`).mtimeMs);
+    return new Date(Math.max(fs.statSync(COVER_PATH).mtimeMs, ...designFiles));
 }
 
 /** Prepend a borderless cover without resizing or reflowing the report's existing pages. */

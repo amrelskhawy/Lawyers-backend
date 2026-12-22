@@ -6,7 +6,7 @@
   flex-direction: column;
   gap: 20px;
   color: #18133d;
-  font-family: 'Cairo', Tahoma, Arial, sans-serif;
+  font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
 }
 
 .cf-page, .cf2-page {
@@ -22,7 +22,7 @@
 .cf-page, .cf2-page {
   direction: rtl;
   color: #18133d;
-  font-family: 'Cairo', Tahoma, Arial, sans-serif;
+  font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
   font-weight: 400;
   line-height: 1.5;
 }
@@ -232,7 +232,7 @@
   box-sizing: border-box;
   direction: rtl;
   text-align: right;
-  font-family: Arial, Tahoma, sans-serif;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
   font-size: 1.7cqw;
   line-height: 5.47cqw;
   font-weight: 700;
@@ -274,3 +274,49 @@
     display: none;
   }
 }
+
+/* Use the supplied client form verbatim; only user data is typeset. */
+.cf-page {
+  background-image: var(--client-report-background, url('/assets/dashboard-v2/letterhead/client-information.jpg'));
+}
+.client-content { inset: 0; background: transparent; }
+.client-content::before, .client-title, .client-field b,
+.client-field span::after, .case-kind, .case-option span,
+.case-description b { display: none; }
+.client-fields, .case-options { inset: 0; display: block; }
+.client-field { position: absolute; width: 27%; height: 3.4%; top: 35.7%; }
+.client-field:nth-child(1), .client-field:nth-child(4) { left: 67.5%; width: 21.8%; }
+.client-field:nth-child(2), .client-field:nth-child(5) { left: 38.4%; width: 21.8%; }
+.client-field:nth-child(3), .client-field:nth-child(6) { left: 10.9%; width: 21.8%; }
+.client-field:nth-child(n+4) { top: 44.7%; }
+.client-field span { padding: 0; min-height: 0; font-size: 1.65cqw; line-height: 1.35; }
+.case-option { position: absolute; display: block; top: 54.1%; width: 2.3%; height: 1.6%; }
+.case-option:nth-child(1), .case-option:nth-child(5) { left: 72.3%; }
+.case-option:nth-child(2), .case-option:nth-child(6) { left: 54.7%; }
+.case-option:nth-child(3), .case-option:nth-child(7) { left: 27.4%; }
+.case-option:nth-child(4), .case-option:nth-child(8) { left: 9.1%; }
+.case-option:nth-child(n+5) { top: 59.8%; }
+.case-option .box { width: 100%; height: 100%; border: 0; background: transparent; font-size: 2cqw; font-style: normal; }
+.case-description { top: 74%; left: 8%; right: 11%; }
+.case-description div { border: 0; min-height: 0; }
+/* Center the selected mark inside the checkbox printed in the artwork. */
+.case-option .box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+  font-family: Arial, sans-serif;
+  font-size: 1.8cqw;
+  vertical-align: top;
+}
+
+/* IBM baseline = half the line-height + .335em. Coordinates target the printed rules. */
+.client-field { top: 36.96%; height: 2%; }
+.client-field:nth-child(n+4) { top: 45.99%; }
+.client-field span { font-size: 1.7cqw; line-height: 2.55cqw; font-weight: 500; }
+.cf2-page .ov { font-weight: 500; font-size: 1.7cqw; line-height: 2.55cqw; display: block; }
+.cf2-page .cf2-receiver { top: 36.96%; padding: 0; }
+.cf2-page .cf2-date { top: 36.96%; }
+.cf2-page .cf2-notes { top: 41.37%; font-size: 1.85cqw; font-weight: 400; line-height: 5.47cqw; }

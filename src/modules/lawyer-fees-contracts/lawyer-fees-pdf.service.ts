@@ -11,9 +11,9 @@ const __dirname = path.dirname(__filename);
 
 const TEMPLATE_PATH = path.resolve(__dirname, "../../views/lawyer-fees/lawyer-fees-contract.hbs");
 const BG_DIR = path.resolve(__dirname, "../../views/lawyer-fees");
-const BG_URL_1 = `file://${path.join(BG_DIR, "lawyer-fees-contract-01.png")}`;
-const BG_URL_2 = `file://${path.join(BG_DIR, "lawyer-fees-contract-02.png")}`;
-const BG_URL_3 = `file://${path.join(BG_DIR, "lawyer-fees-contract-03.png")}`;
+const BG_URL_1 = `file://${path.join(BG_DIR, "legal-fees-01.jpg")}`;
+const BG_URL_2 = `file://${path.join(BG_DIR, "legal-fees-02.jpg")}`;
+const BG_URL_3 = `file://${path.join(BG_DIR, "legal-fees-03.jpg")}`;
 
 const PAGE2_DEFAULT = `<p>2 . جميع الأتعاب المدفوعة تعتبر مقابل الأعمال المنجزة وغير قابلة للاسترداد.</p>
 <p>3 . يتحمل الطرف الثاني الرسوم القضائية، والمصاريف الحكومية، ورسوم الغرف التجارية، وأي مصاريف إدارية لازمة لسير الإجراءات.</p>
@@ -145,7 +145,7 @@ export async function renderLawyerFeesContractPdf(c: LawyerFeesContract): Promis
         await page.evaluate(async () => {
             const weights = ["400", "600", "700", "800", "900"];
             await Promise.all(
-                weights.map((w) => (document as any).fonts.load(`${w} 13px "Cairo"`)),
+                weights.map((w) => (document as any).fonts.load(`${w} 13px "IBM Plex Sans Arabic"`)),
             );
             await (document as any).fonts.ready;
 

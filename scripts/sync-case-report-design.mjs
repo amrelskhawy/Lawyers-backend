@@ -10,3 +10,5 @@ copyFileSync(previewArtwork, new URL('meeting-summary.jpg', reportViews));
 
 copyFileSync(new URL('../../frontend/public/assets/dashboard-v2/letterhead/case-cover.jpg', import.meta.url),
   new URL('../src/views/shared/report-cover.jpg', import.meta.url));
+
+copyFileSync(new URL("../../frontend/public/assets/dashboard-v2/letterhead/client-information.jpg", import.meta.url), new URL("client-information.jpg", reportViews));

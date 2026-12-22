@@ -14,11 +14,13 @@ const TEMPLATE_PATH = path.resolve(__dirname, "../../views/cases/combined-forms.
 const REPORT_STYLES_PATH = path.resolve(__dirname, "../../views/cases/case-report.css");
 const MEETING_SUMMARY_BG = path.resolve(__dirname, "../../views/cases/meeting-summary.jpg");
 
+const CLIENT_INFORMATION_BG = path.resolve(__dirname, "../../views/cases/client-information.jpg");
+
 const MEETING_SUMMARY_BG_URL = `file://${MEETING_SUMMARY_BG}`;
 
 /** Template/artwork changes invalidate PDFs generated with an earlier design. */
 export function getCaseReportDesignUpdatedAt(): Date {
-    return new Date(Math.max(...[TEMPLATE_PATH, REPORT_STYLES_PATH, MEETING_SUMMARY_BG]
+    return new Date(Math.max(...[TEMPLATE_PATH, REPORT_STYLES_PATH, MEETING_SUMMARY_BG, CLIENT_INFORMATION_BG]
         .map((asset) => fs.statSync(asset).mtimeMs)));
 }
 
@@ -66,7 +68,9 @@ function caseTypeContext(reportCase: CaseForReport) {
 export function buildReportContext(reportCase: CaseForReport) {
     return {
         report_styles: fs.readFileSync(REPORT_STYLES_PATH, "utf-8"),
+        report_font_url: `data:font/ttf;base64,${fs.readFileSync(path.resolve(__dirname, "../../views/shared/report-arabic.ttf")).toString("base64")}`,
         background_image_url: MEETING_SUMMARY_BG_URL,
+        client_background_image_url: `file://${CLIENT_INFORMATION_BG}`,
         ...clientDetailsContext(reportCase.customer),
         ...caseTypeContext(reportCase),
         session_receiver: reportCase.sessionReceiver?.name ?? reportCase.sessionReceiverName ?? "",
@@ -79,7 +83,7 @@ async function loadReportFonts(page: Page): Promise<void> {
     // Explicit loading avoids a snapshot with fallback fonts while the webfont is still downloading.
     await page.evaluate(async () => {
         const weights = ["400", "500", "600", "700", "800", "900"];
-        await Promise.all(weights.map((weight) => document.fonts.load(`${weight} 13px "Cairo"`)));
+        await Promise.all(weights.map((weight) => document.fonts.load(`${weight} 13px "IBM Plex Sans Arabic"`)));
         await document.fonts.ready;
     });
 }

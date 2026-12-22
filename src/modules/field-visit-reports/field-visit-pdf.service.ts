@@ -10,7 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const TEMPLATE_PATH = path.resolve(__dirname, "../../views/field-visit/field-visit-report.hbs");
-const BACKGROUND_PATH = path.resolve(__dirname, "../../views/field-visit/field-visit-bg.png");
+const BACKGROUND_PATH = path.resolve(__dirname, "../../views/field-visit/field-visit-v2.jpg");
 const BACKGROUND_URL = `file://${BACKGROUND_PATH}`;
 
 function getTemplate(): HandlebarsTemplateDelegate {
@@ -57,14 +57,14 @@ export async function renderFieldVisitReportPdf(r: FieldVisitReport): Promise<Bu
         await page.evaluate(async () => {
             const weights = ["400", "600", "700", "800", "900"];
             await Promise.all(
-                weights.map((w) => (document as any).fonts.load(`${w} 13px "Cairo"`)),
+                weights.map((w) => (document as any).fonts.load(`${w} 13px "IBM Plex Sans Arabic"`)),
             );
             await (document as any).fonts.ready;
         });
 
         const pdf = await page.pdf({
             width: "210mm",
-            height: "280mm",
+            height: "297mm",
             printBackground: true,
             preferCSSPageSize: true,
             margin: { top: "0", right: "0", bottom: "0", left: "0" },
