@@ -205,6 +205,17 @@ describe("SigningDocumentService.send", () => {
 });
 
 describe("SigningDocumentService.file", () => {
+    it("returns the stored signed bytes without requiring a customer", async () => {
+        const bytes = Buffer.from("signed PDF with embedded stamp");
+        prismaMock.signingDocument.findUnique.mockResolvedValue({ ...stored, customerId: null, signedDriveId: "signed-drive", signedName: "signed.pdf", signedMime: "application/pdf" });
+        downloadFile.mockResolvedValue(bytes);
+        const result = await service.file("d1", "signed");
+        expect(downloadFile).toHaveBeenCalledWith("signed-drive");
+        expect(result).toEqual({ name: "signed.pdf", mime: "application/pdf", content: bytes });
+        await service.markDownloaded("d1");
+        expect(prismaMock.signingDocument.update.mock.calls.at(-1)![0].data.sentVia).toBe("DOWNLOAD");
+    });
+
     it("reports a missing signed copy", async () => {
         prismaMock.signingDocument.findUnique.mockResolvedValue(stored);
 
