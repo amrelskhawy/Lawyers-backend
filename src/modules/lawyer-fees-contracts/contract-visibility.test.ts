@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const contracts = { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), groupBy: vi.fn() };
+const contracts = { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), count: vi.fn(), groupBy: vi.fn() };
 vi.mock('../../core/db/prisma.js', () => ({ default: { lawyerFeesContract: contracts } }));
 vi.mock('../../core/services/google/drive.js', () => ({ driveService: {} }));
 vi.mock('../../core/services/waapi/waapi.service.js', () => ({ sendWhatsAppMessage: vi.fn() }));
@@ -12,6 +12,18 @@ const service = new LawyerFeesContractsService();
 beforeEach(() => { vi.resetAllMocks(); contracts.findMany.mockResolvedValue([]); contracts.count.mockResolvedValue(0); contracts.groupBy.mockResolvedValue([]); });
 
 describe('fee contract visibility', () => {
+    it('preserves the saved signed PDF even when its design or record is older', async () => {
+        const contract = {
+            id: 'signed-contract', isDeleted: false,
+            secondPartySignedAt: new Date('2025-01-01'),
+            reportFileId: 'original-drive-file', reportUrl: 'https://drive.google.com/file/d/original-drive-file/view',
+            reportGeneratedAt: new Date('2025-01-01'), updatedAt: new Date('2026-01-01'),
+        };
+        contracts.findUnique.mockResolvedValue(contract);
+        await expect(service.generateAndUploadPdf(contract.id)).resolves.toEqual({ data: contract, regenerated: false });
+        const { renderLawyerFeesContractPdf } = await import('./lawyer-fees-pdf.service.js');
+        expect(renderLawyerFeesContractPdf).not.toHaveBeenCalled();
+    });
     it.each(['LAWYER', 'CONSULTANT'])('scopes both rows and all summary counts for %s', async role => {
         await service.listPaginated({ page: '1' }, { id: 'staff', role });
         const where = contracts.findMany.mock.calls[0][0].where;

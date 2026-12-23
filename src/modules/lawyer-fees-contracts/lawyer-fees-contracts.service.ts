@@ -585,7 +585,8 @@ ${link.url}
             throw new AppResponse(false, "LAWYER_FEES_CONTRACT_NOT_FOUND", null, 404);
         }
 
-        if (this.isReportFresh(c)) {
+        // Signed PDFs are the historical agreement, even after artwork updates.
+        if ((c.secondPartySignedAt && c.reportFileId) || this.isReportFresh(c)) {
             return { data: c, regenerated: false };
         }
 
