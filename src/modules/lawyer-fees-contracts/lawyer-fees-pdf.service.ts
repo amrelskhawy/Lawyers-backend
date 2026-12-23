@@ -13,7 +13,7 @@ const TEMPLATE_PATH = path.resolve(__dirname, "../../views/lawyer-fees/lawyer-fe
 const BG_DIR = path.resolve(__dirname, "../../views/lawyer-fees");
 const BG_URL_1 = `file://${path.join(BG_DIR, "legal-fees-01.jpg")}`;
 const BG_URL_2 = `file://${path.join(BG_DIR, "legal-fees-02.jpg")}`;
-const BG_URL_3 = `file://${path.join(BG_DIR, "legal-fees-03.jpg")}`;
+const BG_URL_3 = `file://${path.join(BG_DIR, "legal-fees-03-approved.jpg")}`;
 
 const PAGE2_DEFAULT = `<p>2 . جميع الأتعاب المدفوعة تعتبر مقابل الأعمال المنجزة وغير قابلة للاسترداد.</p>
 <p>3 . يتحمل الطرف الثاني الرسوم القضائية، والمصاريف الحكومية، ورسوم الغرف التجارية، وأي مصاريف إدارية لازمة لسير الإجراءات.</p>
