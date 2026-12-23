@@ -5,6 +5,7 @@ import { HolidayPayload } from "./holidays.types.js";
 import { appEvents, SystemEvents } from "../../core/utils/events.js";
 import { parseTimeTo24h } from "./holidays.types.js";
 import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
+import { dayRange } from "../../core/utils/day-range.js";
 
 type HolidayWindow = { isFullDay: boolean; startTime: string | null; endTime: string | null };
 
@@ -135,10 +136,9 @@ export class HolidaysService {
             };
         }
 
-        if (typeof query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(query.date)) {
-            const date = new Date(query.date + 'T00:00:00.000Z');
-            if (!isNaN(date.getTime())) where.date = { gte: date, lt: new Date(date.getTime() + 86400000) };
-        }
+        // `date` picks one day; `dateFrom` / `dateTo` bound a range. Holiday dates are stored at UTC midnight.
+        const range = dayRange(query.date ?? query.dateFrom, query.date ?? query.dateTo, "Z");
+        if (range) where.date = range;
         const summaryWhere = { ...where };
         if (query.isFullDay === 'true' || query.isFullDay === 'false') where.isFullDay = query.isFullDay === 'true';
         const q = parseListQuery(query);

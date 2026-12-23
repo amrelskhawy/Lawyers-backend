@@ -3,6 +3,7 @@ import { ArticleCategory, Prisma } from "@prisma/client";
 import prisma from "../../core/db/prisma.js";
 import { AppResponse } from "../../core/utils/AppResponse.js";
 import { buildMeta, parseListQuery } from "../../core/utils/pagination.js";
+import { dayRange } from "../../core/utils/day-range.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureArticleImagesFolder } from "../../core/services/google/article-images-folder.js";
 import { ensureArticleVideosFolder } from "../../core/services/google/article-videos-folder.js";
@@ -60,6 +61,8 @@ export class ArticlesService {
         }
         const category = parseCategory(query.category);
         if (category) where.category = category;
+        const created = dayRange(query.createdFrom, query.createdTo, "+03:00");
+        if (created) where.createdAt = created;
         if (q.search) {
             // Matched against the normalised blob, not the display columns, so
             // "الاجراءات" finds an article titled "الإجراءات".

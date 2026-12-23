@@ -6,6 +6,7 @@ import { CreateCustomerPayload, UpdateCustomerPayload } from "./customers.valida
 import { sendWhatsAppFile } from "../../core/services/waapi/waapi.service.js";
 import { sendEmailWithTemplate } from "../../core/utils/email.js";
 import type { SendChannel } from "../../core/utils/send-channel.js";
+import { dayRange } from "../../core/utils/day-range.js";
 import { driveService } from "../../core/services/google/drive.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import {
@@ -51,14 +52,8 @@ export class CustomerService {
         // Optional list filters: exact city, and an inclusive created-at day range (YYYY-MM-DD, Riyadh days).
         const filters: Prisma.CustomerWhereInput[] = [];
         if (typeof query.location === "string" && query.location) filters.push({ location: query.location });
-        const created: Prisma.DateTimeFilter = {};
-        if (typeof query.createdFrom === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.createdFrom)) {
-            created.gte = new Date(`${query.createdFrom}T00:00:00+03:00`);
-        }
-        if (typeof query.createdTo === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.createdTo)) {
-            created.lt = new Date(new Date(`${query.createdTo}T00:00:00+03:00`).getTime() + 86400000);
-        }
-        if (created.gte || created.lt) filters.push({ createdAt: created });
+        const created = dayRange(query.createdFrom, query.createdTo, "+03:00");
+        if (created) filters.push({ createdAt: created });
 
         const where: Prisma.CustomerWhereInput = {
             AND: [{ isDeleted: false }, ...search, ...filters],
