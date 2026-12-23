@@ -454,6 +454,107 @@
   font-family: "IBM Plex Sans Arabic", sans-serif;
   font-weight: 400;
 }
+
+/* V2 page two follows the payment rows in the approved artwork. */
+.fees-v2 .fees-payment-layout {
+  position: absolute;
+  top: 24.8%;
+  right: 6.5%;
+  left: 6%;
+  font-family: "IBM Plex Sans Arabic", sans-serif;
+  color: #18133d;
+  font-size: 2.35cqw;
+  line-height: 1.6;
+}
+
+.fees-v2 .payment-heading {
+  font-weight: 700;
+  margin-bottom: 0.4cqw;
+}
+
+.fees-v2 .payment-total-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7cqw;
+  white-space: nowrap;
+}
+
+.fees-v2 .total-amount {
+  flex: 1;
+  min-width: 12cqw;
+  background: #f2f2f2;
+}
+
+.fees-v2 .payment-amount {
+  text-align: center;
+  font-size: 1.9cqw;
+  line-height: 2.5cqw;
+  min-height: 2.5cqw;
+}
+
+.fees-v2 .payment-currency {
+  color: #a68d2d;
+  font-size: 2.6cqw;
+  line-height: 1;
+}
+
+.fees-v2 .payment-installment-row {
+  display: flex;
+  align-items: center;
+  gap: 1.5cqw;
+  margin-top: 0.65cqw;
+}
+
+.fees-v2 .payment-label {
+  width: 18cqw;
+  flex-shrink: 0;
+}
+
+.fees-v2 .payment-bar {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  background: #f2f2f2;
+  border-radius: 0.2cqw;
+}
+
+.fees-v2 .payment-bar .payment-amount {
+  width: 20cqw;
+  flex-shrink: 0;
+}
+
+.fees-v2 .payment-note {
+  padding-inline: 1cqw;
+  font-size: 1.6cqw;
+  overflow-wrap: anywhere;
+}
+
+.fees-v2 .payment-other {
+  margin-top: 1.5cqw;
+  min-height: 2.5cqw;
+  background: #f2f2f2;
+  border-radius: 0.2cqw;
+  font-size: 1.7cqw;
+  overflow-wrap: anywhere;
+}
+
+.fees-v2 .payment-other p {
+  margin: 0;
+}
+
+.fees-v2 .f-page2-body {
+  top: 40%;
+}
+
+/* Give V2 agreement values and body copy a stronger printed weight. */
+.fees-document-v2 .lfc-page .ov,
+.fees-document-v2 .lfc-page .f-service-description,
+.fees-document-v2 .f-page2-body,
+.fees-document-v2 .p3-body,
+.fees-document-v2 .fees-payment-layout {
+  font-weight: 700;
+}
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; width: 210mm; font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif; direction: rtl; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -468,7 +569,7 @@ html, body { margin: 0; padding: 0; width: 210mm; font-family: 'IBM Plex Sans Ar
 </style>
 </head>
 
-<body>
+<body class="fees-document-v2">
   <!-- ============ PAGE 1 ============ -->
   <div class="lfc-page page-1">
     <div class="ov f-contract-number">{{contract_number}}</div>
@@ -485,17 +586,32 @@ html, body { margin: 0; padding: 0; width: 210mm; font-family: 'IBM Plex Sans Ar
   </div>
 
   <!-- ============ PAGE 2 — fees overlays + optional free body ============ -->
-  <div class="lfc-page page-2">
-    <div class="fees-heading">البند الثاني – الأتعاب وطريقة السداد</div>
-    <div class="fees-total-label">إجمالي الأتعاب</div>
-    <div class="fees-first-label">الدفعة الأولى</div>
-    <div class="fees-second-label">الدفعة الثانية</div>
-
-    <div class="ov f-total-fees" dir="ltr">{{total_fees}}</div>
-    <div class="ov f-first-installment" dir="ltr">{{first_installment}}</div>
-    <div class="ov f-first-installment-note">{{first_installment_note}}</div>
-    <div class="ov f-second-installment" dir="ltr">{{second_installment}}</div>
-    <div class="ov f-other-fees">{{{other_fees}}}</div>
+  <div class="lfc-page page-2 fees-v2">
+    <section class="fees-payment-layout" dir="rtl">
+      <div class="payment-heading">البند الثاني – الأتعاب والمستحقات</div>
+      <div class="payment-total-row">
+        <span>1. اتفق الطرفان على أن تكون أتعاب الطرف الأول مبلغ</span>
+        <span class="payment-amount total-amount" dir="ltr">{{total_fees}}</span>
+        <span class="payment-currency">&#x20C1;</span>
+        <span>تُدفع كالتالي :-</span>
+      </div>
+      <div class="payment-installment-row">
+        <span class="payment-label">أ- الدفعة الأولى</span>
+        <div class="payment-bar">
+          <span class="payment-amount" dir="ltr">{{first_installment}}</span>
+          <span class="payment-currency">&#x20C1;</span>
+          <span class="payment-note">{{first_installment_note}}</span>
+        </div>
+      </div>
+      <div class="payment-installment-row">
+        <span class="payment-label">ب- الدفعة الثانية</span>
+        <div class="payment-bar">
+          <span class="payment-amount" dir="ltr">{{second_installment}}</span>
+          <span class="payment-currency">&#x20C1;</span>
+        </div>
+      </div>
+      <div class="payment-other">{{{other_fees}}}</div>
+    </section>
 
     <div class="f-page2-body">{{{page2_content}}}</div>
   </div>
