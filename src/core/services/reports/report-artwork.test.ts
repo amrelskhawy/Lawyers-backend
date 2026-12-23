@@ -9,7 +9,7 @@ describe('v2 report artwork parity', () => {
         ['field-visit/field-visit-v2.jpg', 'field-visit.jpg'],
         ['cases/session-report-v2.jpg', 'session-report.jpg'],
         ['lawyer-fees/legal-fees-01.jpg', 'legal-fees-01.jpg'],
-        ['lawyer-fees/legal-fees-02.jpg', 'legal-fees-02.jpg'],
+        ['lawyer-fees/legal-fees-02-approved.jpg', 'legal-fees-02-approved.jpg'],
         ['lawyer-fees/legal-fees-03-approved.jpg', 'legal-fees-03-approved.jpg'],
     ])('uses identical preview and PDF artwork for %s', (backend, frontend) => {
         expect(read(`../../../views/${backend}`).equals(

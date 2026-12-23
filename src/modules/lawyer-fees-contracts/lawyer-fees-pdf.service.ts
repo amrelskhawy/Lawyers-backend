@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
 const TEMPLATE_PATH = path.resolve(__dirname, "../../views/lawyer-fees/lawyer-fees-contract.hbs");
 const BG_DIR = path.resolve(__dirname, "../../views/lawyer-fees");
 const BG_URL_1 = `file://${path.join(BG_DIR, "legal-fees-01.jpg")}`;
-const BG_URL_2 = `file://${path.join(BG_DIR, "legal-fees-02.jpg")}`;
+const BG_URL_2 = `file://${path.join(BG_DIR, "legal-fees-02-approved.jpg")}`;
 const BG_URL_3 = `file://${path.join(BG_DIR, "legal-fees-03-approved.jpg")}`;
 
 const PAGE2_DEFAULT = `<p>2 . جميع الأتعاب المدفوعة تعتبر مقابل الأعمال المنجزة وغير قابلة للاسترداد.</p>
