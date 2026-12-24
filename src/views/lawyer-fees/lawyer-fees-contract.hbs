@@ -482,7 +482,7 @@
   width: 45.5%;
   height: 1.7%;
   font-size: 1.6cqw;
-  text-align: center;
+  text-align: right;
 }
 
 .lfc-page .f-second-installment {
@@ -492,12 +492,28 @@
   height: 1.7%;
 }
 
+/* Starts in the empty box of the second-installment row, then wraps to the box below. */
 .lfc-page .f-other-fees {
-  top: 37.57%;
+  top: 33.44%;
   left: 6%;
   width: 87.5%;
-  height: 1.7%;
+  height: 6.64%;
   font-size: 1.6cqw;
+  line-height: 4.695cqw; /* one row pitch of the printed boxes */
+  text-align: right;
+  text-indent: 0;
+}
+
+/* Keeps the first line out of the label and amount columns. */
+.lfc-page .f-other-fees::before {
+  content: "";
+  float: right;
+  width: 48.45%;
+  height: 4.695cqw;
+}
+
+.lfc-page .f-other-fees p {
+  margin: 0;
 }
 
 .f-page2-body {
