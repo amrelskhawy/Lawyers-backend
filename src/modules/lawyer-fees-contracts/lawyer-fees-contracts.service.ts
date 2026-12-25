@@ -13,7 +13,7 @@ import { getReportCoverUpdatedAt } from "../../core/services/reports/report-cove
 
 const contractInclude = {
     customer: {
-        select: { id: true, fullName: true, email: true, phone: true, caseReportsFolderId: true },
+        select: { id: true, fullName: true, email: true, phone: true, nationalId: true, caseReportsFolderId: true },
     },
     case: {
         select: { id: true, caseType: true, caseDate: true, customer: { select: { agencyNumber: true } }, customerId: true },
@@ -200,17 +200,21 @@ export class LawyerFeesContractsService {
         payload: { customerId?: string | null; caseId?: string | null },
         createdById: string,
     ) {
+        let customerId = payload.customerId ?? null;
+        let clientDetails: { fullName: string; nationalId: string | null; phone: string } | null = null;
         if (payload.caseId) {
             const c = await prisma.case.findUnique({ where: { id: payload.caseId } });
             if (!c || c.isDeleted) {
                 throw new AppResponse(false, "CASE_NOT_FOUND", null, 404);
             }
+            customerId ??= c.customerId;
         }
-        if (payload.customerId) {
-            const cust = await prisma.customer.findUnique({ where: { id: payload.customerId } });
+        if (customerId) {
+            const cust = await prisma.customer.findUnique({ where: { id: customerId } });
             if (!cust || cust.isDeleted) {
                 throw new AppResponse(false, "CUSTOMER_NOT_FOUND", null, 404);
             }
+            clientDetails = cust;
         }
 
         const contractNumber = await this.generateNextContractNumber();
@@ -218,7 +222,10 @@ export class LawyerFeesContractsService {
         return prisma.lawyerFeesContract.create({
             data: {
                 contractNumber,
-                customerId: payload.customerId ?? null,
+                customerId,
+                clientName: clientDetails?.fullName ?? null,
+                clientIdNumber: clientDetails?.nationalId ?? null,
+                clientPhone: clientDetails?.phone ?? null,
                 caseId: payload.caseId ?? null,
                 createdById,
             },
