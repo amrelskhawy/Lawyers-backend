@@ -32,7 +32,6 @@ export const CreateCaseSchema = z.object({
     otherCaseType: z.string().optional(),
     caseDate: isoDate,
     hijriDate: z.string().optional(),
-    agencyNumber: z.string().optional(),
     isRealCustomer: z.boolean().optional(),
     isCompany: z.boolean().optional(),
     // Only meaningful when isCompany is false — the lawyer who brought the client.
@@ -48,7 +47,6 @@ export const UpdateCaseSchema = z
         caseDegree: CaseDegreeEnum.nullable().optional(),
         caseDate: isoDate.optional(),
         hijriDate: z.string().nullable().optional(),
-        agencyNumber: z.string().nullable().optional(),
 
         sessionReceiverId: z.string().uuid().nullable().optional(),
         sessionReceiverName: z.string().nullable().optional(),

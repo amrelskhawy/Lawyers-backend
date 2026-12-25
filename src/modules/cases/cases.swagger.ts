@@ -17,7 +17,6 @@
  *           nullable: true
  *         caseDate: { type: string, format: date-time }
  *         hijriDate: { type: string, nullable: true }
- *         agencyNumber: { type: string, nullable: true }
  *         wantsSpecificLawyer: { type: boolean }
  *         preferredLawyerId: { type: string, nullable: true }
  *         lawyerAssignedAt: { type: string, format: date-time, nullable: true }
@@ -48,7 +47,6 @@
  *         otherCaseType: { type: string }
  *         caseDate: { type: string, format: date-time }
  *         hijriDate: { type: string }
- *         agencyNumber: { type: string }
  *
  * /cases:
  *   get:

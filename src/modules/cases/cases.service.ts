@@ -28,7 +28,7 @@ import { notifyCaseStatusChange } from "./case-status-notification.js";
 
 const caseInclude = {
     customer: {
-        select: { id: true, fullName: true, email: true, phone: true, location: true, nationalId: true, nationality: true, caseReportsFolderId: true },
+        select: { id: true, fullName: true, email: true, phone: true, location: true, nationalId: true, nationality: true, agencyNumber: true, caseReportsFolderId: true },
     },
     preferredLawyer: { select: { id: true, name: true } },
     consultant: { select: { id: true, name: true } },
@@ -216,7 +216,7 @@ export class CasesService {
             and.push({
                 OR: [
                     { customer: { fullName: contains } },
-                    { agencyNumber: contains },
+                    { customer: { agencyNumber: contains } },
                     { preferredLawyerName: contains },
                     { consultantName: contains },
                     { tempLawyerName: contains },
@@ -452,7 +452,6 @@ export class CasesService {
                 otherCaseType: payload.caseType === "OTHER" ? payload.otherCaseType : null,
                 caseDate: new Date(payload.caseDate),
                 hijriDate: payload.hijriDate ?? null,
-                agencyNumber: payload.agencyNumber ?? null,
                 isRealCustomer: payload.isRealCustomer ?? false,
                 isCompany,
                 createdById,
@@ -497,7 +496,6 @@ export class CasesService {
         if (payload.otherCaseType !== undefined) data.otherCaseType = payload.otherCaseType;
         if (payload.caseDate !== undefined) data.caseDate = new Date(payload.caseDate);
         if (payload.hijriDate !== undefined) data.hijriDate = payload.hijriDate;
-        if (payload.agencyNumber !== undefined) data.agencyNumber = payload.agencyNumber;
         if (payload.isRealCustomer !== undefined) data.isRealCustomer = payload.isRealCustomer;
         if (payload.isCompany !== undefined) data.isCompany = payload.isCompany;
         // Validate the source lawyer against the *merged* state: a PATCH may carry

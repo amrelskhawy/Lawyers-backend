@@ -215,7 +215,7 @@ export class ReminderService {
             where: { id: payload.caseId },
             include: {
                 consultant: { select: { id: true, name: true, nameAr: true, phone: true } },
-                customer: { select: { fullName: true } },
+                customer: { select: { agencyNumber: true, fullName: true } },
                 // Fallback source for legacy cases without Case-level court/number.
                 sessionReports: {
                     where: { isDeleted: false },
@@ -244,7 +244,7 @@ export class ReminderService {
         const latestReport = c.sessionReports[0];
         const message = buildMessages("MEMO_REQUEST", {
             consultantName: c.consultant.nameAr ?? c.consultant.name,
-            caseNumber: c.caseNumber ?? latestReport?.caseNumber ?? c.agencyNumber,
+            caseNumber: c.caseNumber ?? latestReport?.caseNumber ?? c.customer?.agencyNumber,
             clientName: c.customer?.fullName,
             court: c.courtName ?? latestReport?.courtName,
             memoType: payload.memoType,
@@ -315,14 +315,13 @@ export class ReminderService {
                 case: {
                     select: {
                         id: true,
-                        agencyNumber: true,
                         courtName: true,
                         caseNumber: true,
                         needsMemo: true,
                         memoDeadline: true,
                         memoType: true,
                         consultantId: true,
-                        customer: { select: { fullName: true } },
+                        customer: { select: { agencyNumber: true, fullName: true } },
                         consultant: { select: { name: true, nameAr: true } },
                         // Fallback source for legacy cases without Case-level court/number.
                         sessionReports: {
@@ -362,10 +361,9 @@ export class ReminderService {
                         sessionDate: true,
                         sessionHijriDate: true,
                         sessionTime: true,
-                        agencyNumber: true,
                         courtName: true,
                         caseNumber: true,
-                        customer: { select: { fullName: true, phone: true } },
+                        customer: { select: { agencyNumber: true, fullName: true, phone: true } },
                         preferredLawyer: { select: { phone: true } },
                         sessionReceiver: { select: { phone: true } },
                         consultant: { select: { phone: true } },
@@ -394,7 +392,7 @@ export class ReminderService {
             const latestReport = r.case.sessionReports[0];
             const { lawyer, customer } = buildMessages(r.type, {
                 clientName: r.case.customer?.fullName,
-                caseNumber: r.case.caseNumber ?? latestReport?.caseNumber ?? r.case.agencyNumber,
+                caseNumber: r.case.caseNumber ?? latestReport?.caseNumber ?? r.case.customer?.agencyNumber,
                 court: r.case.courtName ?? latestReport?.courtName,
                 sessionDate: r.case.sessionHijriDate,
                 sessionTime: r.case.sessionTime,

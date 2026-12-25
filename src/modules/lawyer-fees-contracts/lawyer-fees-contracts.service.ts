@@ -16,7 +16,7 @@ const contractInclude = {
         select: { id: true, fullName: true, email: true, phone: true, caseReportsFolderId: true },
     },
     case: {
-        select: { id: true, caseType: true, caseDate: true, agencyNumber: true, customerId: true },
+        select: { id: true, caseType: true, caseDate: true, customer: { select: { agencyNumber: true } }, customerId: true },
     },
     createdBy: { select: { id: true, name: true } },
 } satisfies Prisma.LawyerFeesContractInclude;
@@ -138,7 +138,7 @@ export class LawyerFeesContractsService {
                     { clientPhone: contains },
                     { clientIdNumber: contains },
                     { customer: { fullName: contains } },
-                    { case: { agencyNumber: contains } },
+                    { customer: { agencyNumber: contains } },
                 ],
             });
         }

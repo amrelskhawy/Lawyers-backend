@@ -114,6 +114,7 @@ export class CustomerService {
                 location: payload.location,
                 nationalId: payload.nationalId,
                 nationality: payload.nationality,
+                agencyNumber: payload.agencyNumber,
             },
         });
 

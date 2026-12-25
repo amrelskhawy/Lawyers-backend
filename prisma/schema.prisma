@@ -320,6 +320,7 @@ model Customer {
   location  String?
   nationalId  String?
   nationality String?
+  agencyNumber String?
   isDeleted Boolean @default(false)
 
   caseReportsFolderId String?
@@ -416,7 +417,6 @@ model Case {
   caseStage       CaseStage?
   caseDate        DateTime
   hijriDate       String?
-  agencyNumber    String?
 
   // When true, the case is a real customer's case (shown in "Client Cases").
   // When false (default), it is only a "Customer Meeting" — surfaced in the
@@ -1104,4 +1104,12 @@ model Feedback {
 
   @@index([status, createdAt])
   @@index([reviewedById])
+}
+
+// Original per-case agency values retained during the client ownership migration.
+model CaseAgencyNumberArchive {
+  caseId String @id
+  customerId String
+  agencyNumber String?
+  archivedAt DateTime @db.Timestamptz(6)
 }

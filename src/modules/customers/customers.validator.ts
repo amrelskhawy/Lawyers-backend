@@ -11,6 +11,7 @@ const CustomerBaseObject = z.object({
     phone: z.string().regex(phoneRegex, "Invalid phone number format"),
     location: z.string().max(255).optional().nullable(),
     nationalId: z.string().trim().max(30).optional().nullable(),
+    agencyNumber: z.string().trim().optional().nullable(),
     nationality: z.string().trim().max(100).optional().nullable(),
 });
 
