@@ -829,6 +829,9 @@ export class CasesService {
     }
 
     private parseSessionDate(hijriDate: string, time: string): Date {
+        if (!/^(?:0?[89]|1[0-8]):[0-5]\d$|^19:00$/.test(time)) {
+            throw new AppResponse(false, "CASE_SESSION_TIME_OUT_OF_RANGE", null, 400);
+        }
         try {
             return hijriToGregorian(hijriDate, time);
         } catch {

@@ -19,7 +19,7 @@ const hijriDate = z
 const timeOfDay = z
     .string()
     .trim()
-    .regex(/^\d{1,2}:\d{2}$/, "Expected time as HH:mm");
+    .regex(/^(?:0?[89]|1[0-8]):[0-5]\d$|^19:00$/, "Reminder time must be between 08:00 and 19:00");
 
 export const CreateReminderSchema = z
     .object({

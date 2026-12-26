@@ -104,7 +104,7 @@ export const SetSessionDateSchema = z
         sessionTime: z
             .string()
             .trim()
-            .regex(/^\d{1,2}:\d{2}$/, "Expected time as HH:mm")
+            .regex(/^(?:0?[89]|1[0-8]):[0-5]\d$|^19:00$/, "Session time must be between 08:00 and 19:00")
             .nullable(),
     })
     .strict()
