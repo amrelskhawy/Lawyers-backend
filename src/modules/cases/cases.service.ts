@@ -780,6 +780,10 @@ export class CasesService {
             return this.syncedCase(caseId, userId);
         }
 
+        if (!existing.preferredLawyerId && !existing.tempLawyerId) {
+            throw new AppResponse(false, "CASE_SESSION_LAWYER_REQUIRED", null, 400);
+        }
+
         const date = this.parseSessionDate(payload.sessionHijriDate, payload.sessionTime);
         if (date.getTime() <= Date.now()) {
             throw new AppResponse(false, "CASE_SESSION_DATE_IN_PAST", null, 400);

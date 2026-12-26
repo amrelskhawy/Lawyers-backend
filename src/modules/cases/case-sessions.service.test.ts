@@ -46,8 +46,32 @@ describe("session history", () => {
     const old = inDays(-20);
     beforeEach(() => {
         // A case saved before the history existed.
-        db.case = { id: "c1", sessionHijriDate: old.sessionHijriDate, sessionTime: "09:00", sessionDate: old.date };
+        db.case = { id: "c1", preferredLawyerId: "lawyer1", sessionHijriDate: old.sessionHijriDate, sessionTime: "09:00", sessionDate: old.date };
         db.sessions = [];
+    });
+
+    it.each([{}, { consultantId: "consultant1" }, { preferredLawyerName: "Lawyer" }])(
+        "rejects adding a date without an assigned lawyer: %j",
+        async (assignment) => {
+            Object.assign(db.case, { preferredLawyerId: null }, assignment);
+            await expect(set(inDays(30))).rejects.toMatchObject({ message: "CASE_SESSION_LAWYER_REQUIRED" });
+            expect(db.sessions).toEqual([]);
+            expect(db.case.sessionDate).toEqual(old.date);
+        },
+    );
+
+    it("allows a date with a temporary lawyer", async () => {
+        Object.assign(db.case, { preferredLawyerId: null, tempLawyerId: "temp1" });
+        const next = inDays(30);
+        await set(next);
+        expect(db.case.sessionDate).toEqual(next.date);
+    });
+
+    it("allows clearing upcoming dates after the lawyer is removed", async () => {
+        await set(inDays(30));
+        db.case.preferredLawyerId = null;
+        await set({ sessionHijriDate: null, sessionTime: null });
+        expect(db.sessions.map((s) => +s.date)).toEqual([+old.date]);
     });
 
     it("keeps the old date when a new one is added", async () => {
