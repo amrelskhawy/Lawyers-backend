@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { auditRequestContext } from "../../audit/audit-context.js";
 import authRoutes from "../../../modules/auth/auth.routes.js";
 import adminRoutes from "../../../modules/users/admin.routes.js";
 import moderatorRoutes from "../../../modules/moderators/moderators.routes.js";
@@ -34,8 +35,10 @@ import feedbackRoutes, {
 } from "../../../modules/feedback/feedback.routes.js";
 import broadcastsRoutes from "../../../modules/broadcasts/broadcasts.routes.js";
 import dashboardRoutes from "../../../modules/dashboard/dashboard.routes.js";
+import auditRoutes from "../../../modules/audit/audit.routes.js";
 
 const router = Router();
+router.use(auditRequestContext);
 router.use("/dashboard", dashboardRoutes);
 
 router.use("/auth", authRoutes);
@@ -57,6 +60,7 @@ router.use("/field-visit-reports", fieldVisitReportsRoutes);
 router.use("/lawyer-fees-contracts", lawyerFeesContractsRoutes);
 router.use("/public/sign-contract", lawyerFeesContractSigningPublicRouter);
 router.use("/activity-logs", activityLogsRoutes);
+router.use("/audit", auditRoutes);
 router.use("/reminders", remindersRoutes);
 router.use("/attachments", attachmentsRoutes);
 router.use("/public/case-upload", caseUploadLinkPublicRouter);

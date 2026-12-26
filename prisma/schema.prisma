@@ -887,6 +887,44 @@ model ActivityLog {
   @@index([createdAt])
 }
 
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+/// Append-only record of every data write made through Prisma (written by core/audit).
+/// Actor fields are snapshots and there is deliberately no relation to User, so history
+/// survives user deletion. `oldValues`/`newValues` hold only changed fields for UPDATE,
+/// the full row for CREATE (newValues) and DELETE (oldValues).
+model AuditLog {
+  id            String      @id @default(uuid())
+  createdAt     DateTime    @default(now())
+  action        AuditAction
+  entity        String
+  recordId      String?
+  /// Set on createMany, where individual rows are not captured.
+  bulkCount     Int?
+  changedFields String[]
+  oldValues     Json?
+  newValues     Json?
+  source        String
+  actorId       String?
+  actorName     String?
+  actorEmail    String?
+  actorRole     String?
+  requestId     String?
+  method        String?
+  path          String?
+  ipAddress     String?
+  userAgent     String?
+
+  @@index([entity, recordId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([requestId])
+  @@index([createdAt])
+}
+
 /// One named send operation. Message text and media are deliberately not persisted.
 model Broadcast {
   id         String              @id @default(uuid())

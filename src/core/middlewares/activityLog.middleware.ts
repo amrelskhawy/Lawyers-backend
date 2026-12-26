@@ -1,6 +1,7 @@
 import { Response, NextFunction } from "express";
 import prisma from "../db/prisma.js";
 import type { AuthRequest } from "./authMiddleware.js";
+import { clientIp } from "../utils/client-ip.js";
 
 function extractDetails(action: string, resource: string, reqBody: any, resData: any): Record<string, any> | null {
     if (action === "LIST") {
@@ -67,7 +68,7 @@ export const logActivity = (
                             resource,
                             resourceId: getResourceId?.(req) ?? (req.params?.id as string | undefined) ?? null,
                             details: details ?? undefined,
-                            ipAddress: (Array.isArray(req.headers["x-forwarded-for"]) ? req.headers["x-forwarded-for"][0] : req.headers["x-forwarded-for"])?.split(",")[0].trim() ?? req.ip ?? null,
+                            ipAddress: clientIp(req),
                         },
                     })
                     .catch((err) => console.error("[ActivityLog] write failed:", err));
