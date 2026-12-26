@@ -30,7 +30,7 @@ router.get(
     protect,
     requireRole("ADMIN"),
     asyncHandler(async (req, res) => {
-        const { resource, userId, action, from, to, search, page = "1", limit = "50" } = req.query as Record<string, string>;
+        const { resource, userId, action, from, to, search, caseNumber, page = "1", limit = "50" } = req.query as Record<string, string>;
         const skip = (parseInt(page) - 1) * parseInt(limit);
 
         const where: Record<string, any> = {};
@@ -57,6 +57,21 @@ router.get(
                     details: { path: [key], string_contains: q },
                 })),
             ];
+        }
+
+        // Resolve the official case number, including related report/contract logs.
+        const number = caseNumber?.trim();
+        if (number) {
+            const cases = await prisma.case.findMany({
+                where: { caseNumber: { contains: number, mode: "insensitive" } },
+                select: { id: true },
+            });
+            const ids = cases.map((c) => c.id);
+            where.AND = [{ OR: [
+                { resource: "Case", resourceId: { in: ids } },
+                ...ids.map((id) => ({ details: { path: ["case"], equals: id } })),
+                { details: { path: ["caseNumber"], string_contains: number } },
+            ] }];
         }
 
         const [logs, total] = await Promise.all([

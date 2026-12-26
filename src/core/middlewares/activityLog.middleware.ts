@@ -15,6 +15,7 @@ function extractDetails(action: string, resource: string, reqBody: any, resData:
         case "Case":
             return {
                 customer: d.customer?.fullName ?? d.customerId ?? null,
+                caseNumber: d.caseNumber ?? null,
                 caseType: d.caseType ?? null,
                 caseDegree: d.caseDegree ?? null,
                 assignmentStatus: d.assignmentStatus ?? null,
