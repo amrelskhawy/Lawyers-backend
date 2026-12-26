@@ -43,7 +43,7 @@ function statusNotificationMessage(previous: StatusSnapshot, updated: CustomerCa
     if (updated.caseStage && previous.caseStage !== updated.caseStage) {
         const otherChanges = caseStatusChanges({ ...previous, caseStage: updated.caseStage }, updated);
         const details = otherChanges.length ? `\n\nتحديثات أخرى:\n${otherChanges.join("\n")}` : "";
-        return `${buildCaseStageMessage(updated.caseStage)}${details}`;
+        return `${buildCaseStageMessage(updated.caseStage, updated.caseNumber)}${details}`;
     }
     return buildCaseStatusChangeMessage({
         customerName: updated.customer?.fullName,

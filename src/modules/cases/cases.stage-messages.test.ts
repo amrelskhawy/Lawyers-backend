@@ -26,3 +26,15 @@ describe("case-stage customer messages", () => {
         });
     }
 });
+
+describe("case-stage message reference", () => {
+    it.each(Object.values(CaseStage))("includes the case number for %s", (stage) => {
+        expect(buildCaseStageMessage(stage, " 4870753970 ")).toContain("رقم القضية: 4870753970");
+    });
+    it.each([null, undefined, "", "   "])("omits the reference when no number exists: %j", (number) => {
+        const message = buildCaseStageMessage(CaseStage.APPEAL, number);
+        expect(message).not.toContain("رقم القضية:");
+        expect(message).not.toContain("undefined");
+        expect(message).not.toContain("null");
+    });
+});

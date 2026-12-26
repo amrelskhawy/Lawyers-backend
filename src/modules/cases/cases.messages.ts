@@ -70,9 +70,10 @@ const CASE_STAGE_UPDATES: Record<CaseStage, string> = {
     ENFORCEMENT_ACCEPTED: "بأنه تم قبول طلب التنفيذ، ونتابع الإجراءات المرتبطة به، وسنوافيكم بأي مستجدات.",
 };
 
-export function buildCaseStageMessage(stage: CaseStage): string {
+export function buildCaseStageMessage(stage: CaseStage, caseNumber?: string | null): string {
+    const reference = caseNumber?.trim();
     return `عزيزنا العميل،
-تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا، وتشكر لكم ثقتكم الغالية. وحرصًا منا على إبقائكم على اطلاع دائم بمجريات معاملتكم لدينا، نفيدكم ${CASE_STAGE_UPDATES[stage]}
+تهديكم شركة سعد البقمي للمحاماة والاستشارات القانونية أطيب التحايا، وتشكر لكم ثقتكم الغالية. وحرصًا منا على إبقائكم على اطلاع دائم بمجريات معاملتكم لدينا، نفيدكم ${CASE_STAGE_UPDATES[stage]}${reference ? `\nرقم القضية: ${reference}` : ""}
 مع تحيات شركة سعد البقمي للمحاماة والاستشارات القانونية
 -رفيقك القانوني-`;
 }

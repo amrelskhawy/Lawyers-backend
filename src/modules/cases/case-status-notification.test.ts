@@ -25,6 +25,7 @@ describe("customer case-status notifications", () => {
             const updated = await notifyCaseStatusChange(statusCase(), statusCase(change));
             expect(sendWhatsAppMessage).toHaveBeenCalledOnce();
             expect(sendWhatsAppMessage).toHaveBeenCalledWith("966500123456", expect.any(String));
+            expect(sendWhatsAppMessage.mock.calls[0][1]).toContain("12345");
             if (change.caseStage) {
                 expect(sendWhatsAppMessage.mock.calls[0][1]).toContain("نفيدكم بأن القضية في مرحلة التماس إعادة النظر");
             } else {
