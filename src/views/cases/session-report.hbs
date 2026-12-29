@@ -394,6 +394,14 @@
 .sr-page .f-requirements::before {
   display: none;
 }
+
+/* Values start under their labels (start edge = right in RTL), not centered. */
+.sr-page .f-client-name, .sr-page .f-agent-name, .sr-page .f-circle,
+.sr-page .f-specialist-place, .sr-page .f-case-info, .sr-page .f-case-num,
+.sr-page .f-customer-name, .sr-page .f-higri-date, .sr-page .f-time,
+.sr-page .f-circle-info, .sr-page .f-circle-place {
+  text-align: start;
+}
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; width: 210mm; font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif; direction: rtl; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
