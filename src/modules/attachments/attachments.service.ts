@@ -16,7 +16,7 @@ import type { Role } from "@prisma/client";
 
 type Actor = { id: string; role: Role };
 
-const STAFF: Role[] = ["ADMIN", "MODERATOR"];
+const STAFF: Role[] = ["ADMIN", "MODERATOR", "RECEPTIONIST"];
 
 type UploadedFile = { originalname: string; buffer: Buffer; mimetype: string; size: number };
 

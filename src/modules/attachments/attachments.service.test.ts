@@ -369,3 +369,18 @@ describe("AttachmentService client upload link", () => {
         expect(res).toEqual({ id: "a9", fileName: "id.pdf", createdAt: expect.any(Date) });
     });
 });
+
+describe('Receptionist attachment access', () => {
+    it('lists attachments on a case without being assigned to it', async () => {
+        prismaMock.case.findUnique.mockResolvedValue(caseRow);
+        prismaMock.caseAttachment.findMany.mockResolvedValue([{ id: 'attachment1' }]);
+        await expect(service.listByCase('c1', { id: 'receptionist1', role: 'RECEPTIONIST' }))
+            .resolves.toEqual([{ id: 'attachment1' }]);
+    });
+
+    it('still rejects deleted cases', async () => {
+        prismaMock.case.findUnique.mockResolvedValue({ ...caseRow, isDeleted: true });
+        await expect(service.listByCase('c1', { id: 'receptionist1', role: 'RECEPTIONIST' }))
+            .rejects.toMatchObject({ statusCode: 404 });
+    });
+});

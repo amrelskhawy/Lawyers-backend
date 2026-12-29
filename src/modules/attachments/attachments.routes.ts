@@ -21,18 +21,18 @@ const upload = multer({
 
 const router = express.Router();
 
-router.get('/:id/image', protect, requireRole('ADMIN', 'MODERATOR', 'LAWYER', 'CONSULTANT'), downloadAttachmentImage);
+router.get('/:id/image', protect, requireRole('ADMIN', 'MODERATOR', 'RECEPTIONIST', 'LAWYER', 'CONSULTANT'), downloadAttachmentImage);
 
 router.get(
     "/case/:caseId",
     protect,
-    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    requireRole("ADMIN", "MODERATOR", "RECEPTIONIST", "LAWYER", "CONSULTANT"),
     listCaseAttachments,
 );
 router.post(
     "/case/:caseId",
     protect,
-    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    requireRole("ADMIN", "MODERATOR", "RECEPTIONIST", "LAWYER", "CONSULTANT"),
     upload.single("file"),
     logActivity("CREATE", "CaseAttachment"),
     uploadCaseAttachment,
@@ -40,21 +40,21 @@ router.post(
 router.post(
     "/case/:caseId/upload-link",
     protect,
-    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    requireRole("ADMIN", "MODERATOR", "RECEPTIONIST", "LAWYER", "CONSULTANT"),
     logActivity("CREATE_UPLOAD_LINK", "Case", (req) => req.params.caseId as string),
     createCaseUploadLink,
 );
 router.post(
     "/:id/send",
     protect,
-    requireRole("ADMIN", "MODERATOR", "CONSULTANT"),
+    requireRole("ADMIN", "MODERATOR", "RECEPTIONIST", "CONSULTANT"),
     logActivity("SEND", "CaseAttachment"),
     sendCaseAttachment,
 );
 router.delete(
     "/:id",
     protect,
-    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    requireRole("ADMIN", "MODERATOR", "RECEPTIONIST", "LAWYER", "CONSULTANT"),
     logActivity("DELETE", "CaseAttachment"),
     deleteCaseAttachment,
 );

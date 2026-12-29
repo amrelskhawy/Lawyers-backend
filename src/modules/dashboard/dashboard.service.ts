@@ -44,7 +44,7 @@ export async function dashboardOverview(actor: DashboardActor, months: number) {
         frontDesk ? prisma.booking.findMany({ where: { date: { gte: todayStart }, status: { in: ["PENDING", "CONFIRMED"] } },
             include: { customer: { select: { fullName: true } }, service: { select: { name_ar: true, name_en: true } } }, orderBy: { date: "asc" }, take: 3 }) : Promise.resolve([]),
         actor.role === "ADMIN" ? prisma.activityLog.findMany({ include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 4 }) : Promise.resolve([]),
-        manager ? financialOverview(months, now) : Promise.resolve(null),
+        actor.role === "ADMIN" ? financialOverview(months, now) : Promise.resolve(null),
     ]);
     const taskSummary = { total: 0, pending: 0, completed: 0 };
     for (const group of taskGroups) {
