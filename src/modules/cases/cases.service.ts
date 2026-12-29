@@ -9,7 +9,7 @@ import { buildOutstandingBalanceMessage } from "./cases.messages.js";
 import { round2, sumAmounts, toAmount } from "../../core/utils/money.js";
 import { hijriToGregorian, hijriMonthRange } from "../../core/utils/hijri.js";
 import { parseListQuery, buildMeta } from "../../core/utils/pagination.js";
-import type { Case, CaseType, CaseDegree } from "@prisma/client";
+import type { Case, CaseType, CaseDegree, CaseStage } from "@prisma/client";
 import { recordCurrentSession, syncCaseSession } from "./case-sessions.js";
 import { ensureCustomerFolder } from "../../core/services/google/customer-folder.js";
 import type {
@@ -133,6 +133,8 @@ export interface CaseListOptions {
     caseType?: CaseType;
     /** A `CaseDegree`, or the sentinel "UNASSIGNED" for cases with no degree. */
     caseDegree?: CaseDegree | "UNASSIGNED";
+    /** Where the case stands in its proceedings (مرحلة القضية). */
+    caseStage?: CaseStage;
     lawyerId?: string;
     /** When true, restrict to cases that have been marked completed (closedAt IS NOT NULL). */
     onlyClosed?: boolean;
@@ -230,6 +232,7 @@ export class CasesService {
         if (opts.caseType) and.push({ caseType: opts.caseType });
         if (opts.caseDegree === "UNASSIGNED") and.push({ caseDegree: null });
         else if (opts.caseDegree) and.push({ caseDegree: opts.caseDegree });
+        if (opts.caseStage) and.push({ caseStage: opts.caseStage });
         if (opts.onlyUnscheduled) and.push({ sessionDate: null });
         if (opts.lawyerId) {
             and.push({

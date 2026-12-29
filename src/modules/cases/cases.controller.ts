@@ -52,6 +52,7 @@ export const listCases = asyncHandler(async (req: AuthRequest, res: Response) =>
         search: asStr(req.query.search),
         caseType: asStr(req.query.caseType) as never,
         caseDegree: asStr(req.query.caseDegree) as never,
+        caseStage: asStr(req.query.caseStage) as never,
         lawyerId: asStr(req.query.lawyerId),
         onlyClosed: req.query.onlyClosed === "true",
         includeClosed: req.query.includeClosed === "true",
