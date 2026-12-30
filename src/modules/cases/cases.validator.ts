@@ -125,6 +125,8 @@ export const SetCourtInfoSchema = z
 // Toggling the "fully completed" state of a case.
 export const SetCompletionSchema = z.object({
     completed: z.boolean(),
+    // Whether closing the case also messages the client.
+    notifyClient: z.boolean().default(true),
 }).strict();
 
 // Setting the litigation degree from the reminders dialog.

@@ -210,11 +210,12 @@ router.patch(
     setCaseCourtInfo,
 );
 
-// Toggle "fully completed" — cancels pending reminders, blocks new ones
+// Toggle "fully completed" — cancels pending reminders, blocks new ones.
+// Closing/reopening a case is reserved for ADMIN/MODERATOR.
 router.patch(
     "/:id/completion",
     protect,
-    requireRole("ADMIN", "MODERATOR", "LAWYER", "CONSULTANT"),
+    requireRole("ADMIN", "MODERATOR"),
     validateSetCompletion,
     logActivity("SET_COMPLETION", "Case"),
     setCaseCompletion,

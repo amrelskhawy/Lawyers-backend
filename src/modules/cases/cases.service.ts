@@ -928,21 +928,17 @@ export class CasesService {
      * PENDING reminder (the scheduler only sends PENDING, so cancelled ones are
      * never delivered) and blocks new reminder actions. Reopening clears the
      * flag but does not recreate the cancelled reminders.
+     * `notifyClient: false` closes the case without messaging the client.
      */
     async setCompletion(
         caseId: string,
         completed: boolean,
         userId: string,
-        userRole: string,
+        notifyClient = true,
     ) {
         const existing = await prisma.case.findUnique({ where: { id: caseId } });
         if (!existing || existing.isDeleted) {
             throw new AppResponse(false, "CASE_NOT_FOUND", null, 404);
-        }
-        if (userRole === "LAWYER" || userRole === "CONSULTANT") {
-            if (!isCaseWorker(existing, userId, kindFromRole(userRole))) {
-                throw new AppResponse(false, "CASE_NOT_ASSIGNED_TO_YOU", null, 403);
-            }
         }
 
         const updated = await prisma.$transaction(async (tx) => {
@@ -966,6 +962,7 @@ export class CasesService {
         });
 
         if (!completed) return notifyCaseStatusChange(existing, updated);
+        if (!notifyClient) return updated;
 
         // Runs after the commit and never rethrows — the case is already closed,
         // and a WhatsApp/WAAPI failure must not turn that into a failed request.

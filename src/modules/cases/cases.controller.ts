@@ -187,7 +187,7 @@ export const setCaseCompletion = asyncHandler(async (req: AuthRequest, res: Resp
         req.params.id as string,
         req.body.completed as boolean,
         req.user.id,
-        req.user.role,
+        req.body.notifyClient as boolean,
     );
     const messageKey = req.body.completed ? "CASE_COMPLETED_SUCCESS" : "CASE_REOPENED_SUCCESS";
     res.status(200).json(new AppResponse(true, messageKey, data));
